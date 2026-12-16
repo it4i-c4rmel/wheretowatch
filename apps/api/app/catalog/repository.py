@@ -1,12 +1,12 @@
 """All database reads and writes for the catalog."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import CatalogItem, CatalogSource
+from app.db.models import CatalogItem, CatalogSource, SyncRun
 
 from .base import CatalogEntry, CatalogSourceError, KnownItem, SourceInfo
 
@@ -180,6 +180,32 @@ async def countries_for_title(session: AsyncSession, media_type: str, tmdb_id: i
         .distinct()
     )
     return set(rows)
+
+
+async def last_runs(session: AsyncSession) -> dict[str, SyncRun]:
+    """Each source's most recent sync run."""
+    latest = (
+        select(SyncRun.source_key, func.max(SyncRun.id).label("id"))
+        .group_by(SyncRun.source_key)
+        .subquery()
+    )
+    rows = await session.scalars(select(SyncRun).join(latest, SyncRun.id == latest.c.id))
+    return {run.source_key: run for run in rows}
+
+
+async def last_success(session: AsyncSession, source_keys: list[str]) -> dict[str, datetime]:
+    """When each source last synced successfully (sources that never did are missing)."""
+    rows = await session.execute(
+        select(SyncRun.source_key, func.max(SyncRun.finished_at))
+        .where(SyncRun.source_key.in_(source_keys), SyncRun.ok.is_(True))
+        .group_by(SyncRun.source_key)
+    )
+    return {key: aware(when) for key, when in rows if when is not None}
+
+
+def aware(when: datetime) -> datetime:
+    # SQLite (tests) drops the time zone; Postgres keeps it. Stored values are UTC.
+    return when if when.tzinfo else when.replace(tzinfo=UTC)
 
 
 async def status_summary(session: AsyncSession) -> list[dict]:

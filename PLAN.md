@@ -30,7 +30,7 @@ WhereToWatch is a mobile-first web app. A user types a movie or show title, pick
    - The research on these endpoints builds on the open-source Eifo project (github.com/barakbl/eifo, MIT), credited in each source module.
 3. **The title API merges both** into one `Offer` list: `key` (`tmdb:<id>` or `catalog:<source>`), `source`, optional `provider_id`, `url`, `price`, `partial`. Catalog offers also count for `has_offers` and `available_in`. Catalog reads fail open: if Postgres is down, TMDB data is still served.
 4. **Links go only to the service itself.** A card links when we know the title's page on that service (catalog sources provide it). We never link to TMDB's or JustWatch's pages, which would only send users to a site doing the same job as ours. TMDB-sourced cards show no link.
-5. Syncs run from the CLI (`python -m app.catalog sync all`), daily. The Docker image runs `alembic upgrade head` on start.
+5. Syncs run nightly from the `catalog-sync` Compose service (`python -m app.catalog schedule`: 04:30 Israel time, configurable; on start it catches up if any source's last success is over 20 h old; Saturdays also retry unmatched titles). `python -m app.catalog status` shows each source's last run and exits 1 if one is stale or failed (the service's health check). Manual runs: `python -m app.catalog sync all`. The API image runs `alembic upgrade head` on start.
 
 (Superseded: the original `LinkResolver` chain, `provider_links.yaml` and `/go/{token}` click redirect. Search-URL templates and the TMDB watch page were dropped as link targets; click tracking returns with analytics in Phase 5 if links warrant it.)
 

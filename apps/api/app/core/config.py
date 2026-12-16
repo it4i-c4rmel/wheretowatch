@@ -31,6 +31,9 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+asyncpg://wtw:wtw@localhost:5432/wheretowatch"
     redis_url: str = "redis://localhost:6379/0"
+    # Nightly catalog sync (`python -m app.catalog schedule`): local time and time zone.
+    catalog_sync_time: str = "04:30"
+    catalog_sync_timezone: str = "Asia/Jerusalem"
 
     # Comma-separated list of allowed browser origins.
     cors_origins: str = "http://localhost:3000"

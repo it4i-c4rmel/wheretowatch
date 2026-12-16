@@ -48,6 +48,29 @@ services:
       redis:
         condition: service_healthy
 
+  # Nightly sync of the Israeli catalogs (FreeTV, Lev, Disney+ estimate) at
+  # CATALOG_SYNC_TIME (default 04:30 Israel time); catches up on start if overdue.
+  # Check it with: docker compose exec catalog-sync python -m app.catalog status
+  catalog-sync:
+    build: ./apps/api
+    command: ["python", "-m", "app.catalog", "schedule"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-wtw}:${POSTGRES_PASSWORD:-wtw}@postgres:5432/${POSTGRES_DB:-wheretowatch}
+      REDIS_URL: redis://redis:6379/0
+    healthcheck:
+      # Healthy while every source synced successfully within the last 20 hours.
+      test: ["CMD", "python", "-m", "app.catalog", "status"]
+      interval: 30m
+      timeout: 30s
+      start_period: 2h
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy  # the api container applies database migrations
+
   web:
     build:
       context: ./apps/web

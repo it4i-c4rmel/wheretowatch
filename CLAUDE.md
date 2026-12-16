@@ -82,7 +82,7 @@ Run from the repo root on Windows (PowerShell) unless noted.
 
 ```powershell
 docker compose up -d postgres redis          # infra only, for local dev
-docker compose up --build                     # full stack: web :3000, api :8000
+docker compose up --build                     # full stack: web :3000, api :8000, nightly catalog-sync
 docker compose down
 ```
 
@@ -93,7 +93,9 @@ uv run uvicorn app.main:app --reload          # http://localhost:8000/docs
 uv run ruff check . ; uv run ruff format --check . ; uv run pytest
 uv run python scripts/record_fixtures.py     # re-record real TMDB responses (needs token)
 uv run alembic upgrade head                   # apply DB migrations (Docker does this on start)
-uv run python -m app.catalog sync all         # sync Israeli catalogs + match to TMDB (also: match, status)
+uv run python -m app.catalog sync all         # sync Israeli catalogs + match to TMDB (also: match, schedule)
+uv run python -m app.catalog status           # last run per source; exit 1 if stale/failed
+docker compose exec catalog-sync python -m app.catalog status   # same, in Docker
 ```
 
 Web (`apps/web`):
