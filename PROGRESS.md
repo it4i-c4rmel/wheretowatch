@@ -1,12 +1,24 @@
 # Progress
 
-Read with `PLAN.md`. Update after every milestone: tick tasks, log decisions, refresh next steps.
+Read with `PLAN.md` (architecture). Update after every milestone: tick tasks, log decisions, refresh next steps. Newest decisions go at the end of the Decisions table. Phase sections are history: they record what was true when each phase finished (later phases may have replaced details; the Decisions table says when).
 
 ## Current status
 
-- **Phase:** 4c — Nightly catalog sync ✅; still waiting for the Disney+ checklist results; next: Cinematheque VOD source
-- **Last updated:** 2026-12-16
-- **Blockers:** none. TMDB token is in `.env` (personal, non-commercial developer key).
+- **Phase:** 4c — Nightly catalog sync ✅. Next: **4d — Cinematheque VOD source** (see Next steps 1).
+- **Last updated:** 2026-12-16 (last commit before this: `7e4c55f`)
+- **Waiting on the owner:** Disney+ checklist results (`docs/disney-plus-israel-checklist.md`).
+- **Blockers:** none. TMDB token is in `.env` (personal, non-commercial developer key; never print or commit it).
+- **New session?** Paste `docs/next-session-prompt.md` (keep it current when the workflow changes).
+- **Tests:** API 115 · web 74, all green; lint, typecheck, format and build clean.
+
+### Live data (local Docker Postgres, 2026-12-16)
+| Source | Active items | Matched | Unmatched |
+|---|---|---|---|
+| `freetv` | 6,043 | 1,476 | 4,567 (mostly clips, news and episodes, not TMDB titles) |
+| `lev_vod` | 368 | 309 | 59 |
+| `disney_plus` (estimate) | 851 | 851 | — |
+
+Good titles for manual checks: *Tatami* `movie/1084066` (FreeTV in IL, no TMDB IL offers), *The King's Speech* `movie/45269` (Apple TV + Lev VOD ₪19.90), *Turning Red* (Disney+ "likely" card), Shtisel in GB (empty state).
 
 ## Roadmap
 
@@ -16,7 +28,10 @@ Read with `PLAN.md`. Update after every milestone: tick tasks, log decisions, re
 | 1. Backend core | ✅ Done (2026-12-16) |
 | 2. Frontend shell + i18n | ✅ Done (2026-12-16) |
 | 3. Core experience | ✅ Done (2026-12-16) |
-| 4. Israeli catalog (replaces "Links layer") | ✅ Done (2026-12-16): FreeTV + Lev VOD; more sources to come |
+| 4. Israeli catalog (replaces "Links layer") | ✅ Done (2026-12-16): FreeTV, Lev VOD, Disney+ estimate |
+| 4b. My services | ✅ Done (2026-12-16) |
+| 4c. Nightly catalog sync | ✅ Done (2026-12-16) |
+| 4d. More Israeli sources + matcher review | ⏳ Next |
 | 5. Analytics | ⏳ |
 | 6. Polish | ⏳ |
 | 7. Launch | ⏳ |
@@ -36,7 +51,7 @@ Read with `PLAN.md`. Update after every milestone: tick tasks, log decisions, re
 - [x] TMDB client: bearer auth, 5 s timeout, 2 retries on 429/5xx/network errors (honors Retry-After ≤ 2 s), typed errors; image downloads never send the token
 - [x] Redis cache: JSON, `wtw:v1:` prefix, TTLs per PLAN, stampede lock, fails open when Redis is down
 - [x] `GET /v1/search`: Hebrew detection → he-IL, niqqud/geresh cleanup, grouping key for cache, movies + TV only, max 8, w92 posters
-- [x] `GET /v1/titles/{movie|tv}/{id}?country=&lang=`: details, offers grouped stream/rent/buy/free (ads merged into free, de-duplicated, sorted by TMDB priority), TMDB watch-page link, `available_in` (enabled countries only), English overview fallback for Hebrew
+- [x] `GET /v1/titles/{movie|tv}/{id}?country=&lang=`: details, offers grouped stream/rent/buy/free (ads merged into free, de-duplicated, sorted by TMDB priority), TMDB watch-page link (removed in Phase 4), `available_in` (enabled countries only), English overview fallback for Hebrew
 - [x] `GET /v1/countries` (names from TMDB regions, localized; falls back to codes if TMDB is down) and `GET /v1/geo` (CF / Vercel / CloudFront headers)
 - [x] Poster palette: Pillow median-cut, 3 distinct dominant colors, cached 30 days, best effort
 - [x] Rate limit: 120/min per client on `/v1/*`, Redis fixed window, hashed IP keys, fails open, `Retry-After` + `X-RateLimit-*` headers
@@ -65,7 +80,7 @@ Read with `PLAN.md`. Update after every milestone: tick tasks, log decisions, re
 - [x] Country picker (`CountryPicker`): pill with SVG flag → native modal `<dialog>` (bottom sheet on phones, panel on desktop), "Detected" badge, "More countries coming soon"; filter box appears automatically above 6 countries; choice saved in the `WTW_COUNTRY` cookie
 - [x] Country resolution on the server (`src/lib/api/server.ts`): URL `?country=` → cookie → `/v1/geo` → registry default; the list always comes from `/v1/countries`
 - [x] Title page `/[locale]/title/{movie|tv}/{id}?country=XX`: SSR, backdrop + poster, localized title with original title, year / runtime / seasons, genres, tagline, overview; poster-palette ambient light; SEO metadata + Open Graph
-- [x] Offers: Stream · Rent · Buy · Free tabs (empty ones hidden, WAI-ARIA tabs, arrow keys follow reading direction); provider cards link to TMDB's watch page for the country until Phase 4; JustWatch/TMDB attribution under the offers
+- [x] Offers: Stream · Rent · Buy · Free tabs (empty ones hidden, WAI-ARIA tabs, arrow keys follow reading direction); provider cards linked to TMDB's watch page for the country (removed in Phase 4); JustWatch/TMDB attribution under the offers
 - [x] Empty state: "Not available in {country}" with chips for the enabled countries that have it
 - [x] Switching country on a title page replaces the URL (shareable) without scrolling; unsupported/lower-case/missing country → 307 to the canonical URL; unknown titles and malformed URLs → real 404
 - [x] API errors shown as translated messages by code, with retry; unexpected errors go to `[locale]/error.tsx`
@@ -113,7 +128,7 @@ Why: TMDB/JustWatch lists 35 providers for Israel but none of the local services
 
 | Date | Decision | Why |
 |---|---|---|
-| 2026-12-16 | TMDB as data backbone; deep-link API optional later (Phase 4) | Free, ~150 regions, good Hebrew; deep-link APIs are paid and coverage of IL is unverified |
+| 2026-12-16 | TMDB as data backbone; deep-link API optional later (superseded: Phase 4 builds our own Israeli catalog instead) | Free, ~150 regions, good Hebrew; deep-link APIs are paid and coverage of IL is unverified |
 | 2026-12-16 | MVP countries limited to IL, US, GB, config-driven | Leaner MVP; expanding is a YAML change |
 | 2026-12-16 | Next.js 16.5.1 (not 15) | Current stable; 16.5.2 was newer than pnpm's minimum release age, so we chose not to bypass the policy |
 | 2026-12-16 | Node 26 LTS everywhere (local, CI, Docker) | Matches the installed LTS; Node 25+ dropped corepack, so pnpm is installed via npm locally |
@@ -138,7 +153,7 @@ Why: TMDB/JustWatch lists 35 providers for Israel but none of the local services
 | 2026-12-16 | Title URLs carry the country (`?country=IL`); the cookie only sets the default | Shared links show the same offers; the URL stays canonical through redirects |
 | 2026-12-16 | No `loading.tsx` on the title page | Streaming commits a 200 before the page can redirect or 404; the search box's spinner covers the wait |
 | 2026-12-16 | Flags from `country-flag-icons`, rendered on the server and passed to client components | Works for any configured country without shipping the whole flag set to the browser |
-| 2026-12-16 | Provider cards link to TMDB's per-country watch page until Phase 4 | It's the plan's guaranteed fallback link (`link_type: tmdb`) (superseded in Phase 4) |
+| 2026-12-16 | Provider cards link to TMDB's per-country watch page until Phase 4 (superseded: no TMDB links) | It's the plan's guaranteed fallback link (`link_type: tmdb`) (superseded in Phase 4) |
 | 2026-12-16 | `next/image` with `unoptimized` for TMDB images | TMDB's CDN already serves the requested sizes; re-encoding only adds server load |
 | 2026-12-16 | Expected API errors render in the page (by code), not via thrown errors | Next hides thrown error details in production, so the error boundary can't tell which message to show |
 | 2026-12-16 | Basic poster-palette ambient light added now (near-black/near-white skipped) | Cheap with the palette already in the API; Phase 6 adds transitions and a contrast guard |
@@ -160,13 +175,17 @@ Why: TMDB/JustWatch lists 35 providers for Israel but none of the local services
 | 2026-12-16 | No logos for catalog services (monogram instead) | We don't copy services' artwork; can add licensed logos later |
 | 2026-12-16 | `tzdata` added to the API | Windows and slim Docker images have no time-zone database; Lev's dates are Asia/Jerusalem |
 | 2026-12-16 | Catalog reads hit Postgres per title request (no Redis layer) | One indexed lookup; keeps catalog changes visible immediately |
+| 2026-12-16 | PLAN.md rewritten to describe the system as built (planned parts marked **Planned**) | Earlier sections still described the dropped links layer; a fresh session must not rebuild it |
 
 ## Next steps
 
-1. **Waiting on the owner:** fill in `docs/disney-plus-israel-checklist.md`. If Part A is mostly yes, keep the estimate; if Part B is mostly yes, loosen the rule (e.g. 4 of 5 countries); if Part A has many no's (e.g. Sony's Marvel films), tighten the company list or drop the estimate.
-2. **Later options:** search results could flag titles on the visitor's services (needs availability per result, i.e. a lighter batch endpoint); TMDB's channel variants ("Netflix Standard with Ads", "… Amazon Channel") clutter the US/GB picker and could be grouped under their parent service.
-3. **Up next — more Israeli sources:** Cinematheque VOD (open HTML, prices from its store); then partial sources for Sting+/yes, Cellcom's public showcase (label `partial`); HOT/Partner need manual curation, user reports or a partnership. Kan/Reshet 13 block non-browser clients: ask them or skip.
-4. **Matcher review:** no-year titles with common phrases can mis-match (spot check: ~2 of 25 non-exact matches doubtful, e.g. a generic film title matched to an unrelated 2025 film). Add a small manual-override list (`match_status = manual`) and a CLI to list low-margin matches for review.
-5. Later polish (Phase 6), seen in live data: GB lists channel variants as separate streams ("Netflix Standard with Ads", "HBO Max Amazon Channel"), which could be collapsed; English copy says "in United Kingdom" (TMDB names have no article) — consider rephrasing; only send each page's message namespaces to the client.
-6. Testing gap: PLAN's Playwright end-to-end suite (en + he, mobile + desktop) isn't set up yet; flows are verified by hand. Add it before Phase 7.
-7. Phase 7 (deploy): the visitor IP is only trustworthy behind a platform that overwrites `X-Forwarded-For` (Vercel, Cloudflare). If Next is ever exposed directly, clients can choose their rate-limit bucket. Keep `FORWARDED_ALLOW_IPS` limited to the web tier in production. TMDB's commercial license is needed before any revenue.
+In order. Each is one milestone: build, test, verify in Docker + browser, update this file, commit.
+
+1. **Cinematheque VOD source** (`app/catalog/sources/cinematheque.py`, key e.g. `cinematheque_vod`, offer type `rent`). Phase 4 research found its VOD catalog as open HTML; find the catalog pages (the Eifo project may point to them), check `robots.txt` first and fetch only through `PoliteHttp`, then parse titles, years and the title's page URL (prices if the page shows them). Parse with the standard library (`html.parser`) unless a parser dependency is clearly needed. Add parser tests with a small saved HTML fixture, register it in `SOURCES`, sync for real, check matches by hand, verify on a title page. Credit Eifo if its research is used.
+2. **Matcher review:** no-year titles with common phrases can mis-match (spot check: ~2 of 25 non-exact matches doubtful, e.g. "משחק מסוכן" → *Relay*, "לא מושלמת" → *Strife*). Add a manual override (`match_status = manual`, never touched by the matcher) and CLI commands: list doubtful matches (no year, low margin, low score) and set / clear an item's TMDB id or mark it "not a title".
+3. **Disney+ estimate (waiting on the owner):** when `docs/disney-plus-israel-checklist.md` comes back filled in: Part A mostly yes → keep; Part B mostly yes → loosen (e.g. 4 of 5 countries); Part A many no's (e.g. Sony's Marvel films) → tighten the company list or drop the estimate. Record the result and decision here.
+4. **More Israeli sources:** partial sources for Sting+/yes and Cellcom's public showcase (label `partial`) — research robots.txt and public endpoints first. HOT/Partner are behind logins: manual curation, user reports or a partnership. Kan/Reshet 13 block non-browser clients: ask them, or skip.
+5. **Later product options:** flag titles on the visitor's services in search results (needs a light batch availability endpoint); group TMDB channel variants ("Netflix Standard with Ads", "… Amazon Channel") under their parent service in the picker and on cards.
+6. **Phase 5 analytics** as in PLAN §3 (no "My services" collection without a new decision).
+7. **Phase 6 polish:** motion and transitions, PWA, OG images, a11y audit, Lighthouse; English copy says "in United Kingdom" (TMDB names have no article) — rephrase; send each page only its message namespaces. **Playwright E2E** (en + he, mobile + desktop) isn't set up yet; flows are verified by hand. Add it before Phase 7.
+8. **Phase 7 (deploy):** the visitor IP is only trustworthy behind a platform that overwrites `X-Forwarded-For` (Vercel, Cloudflare); keep `FORWARDED_ALLOW_IPS` limited to the web tier. Deploy `catalog-sync` next to the API. TMDB's commercial license is needed before any revenue.

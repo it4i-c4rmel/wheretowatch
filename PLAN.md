@@ -1,196 +1,185 @@
 # WhereToWatch: Architecture & Design Plan
 
-> Living document: the approved architecture. Change it only when a decision changes, and log the change in `PROGRESS.md` under "Decisions".
+> Living document: the architecture as built, plus what's planned (marked **Planned**). Change it when a decision changes, and log the change in `PROGRESS.md` under "Decisions". Status and next steps live in `PROGRESS.md`.
 
 ## Context
-WhereToWatch is a mobile-first web app. A user types a movie or show title, picks a country, and sees every platform where the title is available there, split into Stream, Rent and Buy, with links that go as close to the title as possible. The app supports English (LTR) and Hebrew (RTL), has a dark editorial "cinematic" look, and records anonymous usage events for later trending dashboards. The backend is Python. This plan sets the data sources, architecture, schema, i18n approach, UX and a phased build order.
+WhereToWatch is a mobile-first web app. A user searches a movie or show, picks a country, and sees every service where it can be streamed, rented, bought or watched free there. English (LTR) and Hebrew (RTL), dark editorial "cinematic" look. The backend is Python (FastAPI), the frontend Next.js.
 
-**MVP scope decision:** the country selector offers only **Israel (IL), United States (US) and United Kingdom (ISO code `GB`)** at first. Countries are config-driven (see "Country registry" in §2), so adding one later is a config entry plus optional provider-link templates, with no code changes.
+**Focus: Israel.** TMDB/JustWatch covers the big international services but none of Israel's own (FreeTV, Lev, yes, HOT, Cellcom, Partner, Kan). Adding those, from their own public catalogs, is what makes the app more than a copy of TMDB.
+
+**MVP countries: Israel (IL), United States (US), United Kingdom (ISO code `GB`).** Countries are config-driven (§2), so adding one is a YAML entry with no code change.
 
 ---
 
-## 1. Data Sources & Direct-Linking Strategy
+## 1. Data Sources & Linking
 
-### Evaluation
-| Provider | Search/metadata | Per-country availability | Direct (deep) links | Cost / terms |
+### Evaluation (researched 2026-12)
+| Source | What it gives | Links | Cost / terms | Verdict |
 |---|---|---|---|---|
-| **TMDB API v3** | Excellent: `search/multi`, localized titles (`language=he-IL`), posters, backdrops | `/{movie|tv}/{id}/watch/providers` covers flatrate / rent / buy / ads / free in about 150 regions (data from JustWatch) | **No.** Only one TMDB "watch page" URL per country | Free for non-commercial use, commercial license on request. JustWatch attribution is **mandatory** |
-| **Streaming Availability API** (Movie of the Night, via RapidAPI) | Basic | About 60 countries, includes prices, quality, expiry dates | **Yes**: per-service web deep links (and some app links) | Free tier is small, paid tiers scale. **Check Israel coverage before committing** |
-| **Watchmode API** | Good | About 50 countries | **Yes**: web, iOS and Android deep links | Paid, with a limited free tier |
-| JustWatch | — | Best coverage | Yes | No public API, partner/commercial agreement only |
+| **TMDB API v3** | Search, metadata, images, per-country availability for ~150 regions (data from JustWatch; one `watch/providers` call covers every country) | Only TMDB's own watch page | Free for non-commercial use (our key is personal/non-commercial); commercial license needed before revenue. JustWatch attribution **mandatory** | ✅ Backbone |
+| **Israeli services' own catalogs** | Titles, often prices and the title's page on the service | ✅ The service's own page | Public pages / JSON only, `robots.txt` respected | ✅ Our catalog layer (below) |
+| **Streaming Availability API** (Movie of the Night) | ~70 countries incl. Israel, but **no Disney+ in its Israel list**; free tier 1,000 requests/month; caching and commercial use allowed | Deep links | Attribution required | ❌ Not useful for IL gaps |
+| **Watchmode API** | ~54 countries; Israel coverage unconfirmed | Deep links | Paid, small free tier | Not evaluated further |
+| **JustWatch** | Best coverage | Yes | No public API (partner deals only) | ❌ |
 
-### Decision (revised in Phase 4): TMDB backbone plus our own Israeli catalog
-1. **TMDB is the source of truth** for search, autocomplete, metadata, images, and availability in every country it covers (data from JustWatch). It is free, covers the most countries, and handles Hebrew well.
-2. **TMDB/JustWatch misses most Israeli services** (35 IL providers, but no yes, HOT, Sting+, Cellcom TV, Partner TV, Kan or FreeTV), and Israel is the app's focus. None of these services offers a public catalog API, so we **sync their catalogs ourselves** where that is open and permitted, and store them in Postgres (`catalog_items`):
-   - A **source** is a small plugin (`app/catalog/sources/*.py`) with metadata (`SourceInfo`) and `fetch()`, returning `CatalogEntry`s (external id, type, Hebrew/English title, year, the title's page on the service, price).
+### Decision: TMDB backbone plus our own Israeli catalog
+1. **TMDB is the source of truth** for search, autocomplete, metadata, images, and availability in every country it covers.
+2. **Our catalog layer** (`apps/api/app/catalog/`) syncs Israeli services' public catalogs into Postgres (`catalog_items`):
+   - A **source** is a small plugin (`app/catalog/sources/*.py`) with metadata (`SourceInfo`: key, names, country, website, `partial`, `estimated`, `tmdb_provider_id`) and `fetch(ctx: SyncContext)`, returning `CatalogEntry`s (external id, type, Hebrew/English title, year, the title's page on the service, price, optionally a known TMDB id).
    - The **sync runner** upserts entries by `(source, external_id)`, deactivates titles a source stopped listing, records every run in `sync_runs`, and refuses to deactivate anything when a run returns under half of the previous catalog (a sign the source changed, not that titles left).
-   - The **matcher** links each item to a TMDB id via `search/movie` or `search/tv` in he-IL and en-US, scoring title similarity × year agreement. It accepts only a confident, unambiguous best candidate; everything else stays `unmatched` (stored, not shown). Wrong services on a page are worse than a missing one.
-   - Rules for sources: public, unauthenticated endpoints only; `robots.txt` respected (checked by `PoliteHttp`); an honest User-Agent; one request per host at a time with a 1 s gap; no headless browsers to get past bot protection; no subscriber logins.
-   - Status: **FreeTV** (stream) and **Lev VOD** (rent, with price) are live. **Cinematheque VOD** is next (HTML). **Disney+ is estimated, not read**: its `robots.txt` disallows crawlers and TMDB doesn't list it for IL, so the `disney_plus` source infers it from TMDB alone (Disney-owned titles that TMDB lists on Disney+ in all of GB, DE, FR, ES and PL). Estimated sources set `SourceInfo.estimated`; their offers are labeled "likely", have no link, and give way to TMDB's own data if TMDB ever lists the service there. Accuracy is checked by hand against a real subscription (`docs/disney-plus-israel-checklist.md`). **yes, HOT, Partner, Cellcom** need partial sources, manual curation or a partnership (labeled "partial catalog" in the UI via `SourceInfo.partial`).
+   - The **matcher** links each item to a TMDB id via `search/movie` or `search/tv` in he-IL and en-US, scoring title similarity × year agreement (a series may be dated by a later season). It accepts only a confident, unambiguous best candidate (≥ 0.86 with a 0.06 lead); everything else stays `unmatched` (stored, not shown). A wrong service on a page is worse than a missing one.
+   - **Rules for sources:** public, unauthenticated endpoints only; `robots.txt` respected (checked by `app/clients/polite_http.py`); an honest User-Agent; one request per host at a time with a 1 s gap; no headless browsers to get past bot protection; never a subscriber login (including the owner's own subscriptions).
+   - **Sources today:**
+     | Source | Kind | How | Status |
+     |---|---|---|---|
+     | FreeTV (`freetv`) | stream | Public JSON API of its web app | ✅ ~6,000 titles, ~1,500 matched (the rest are mostly clips/episodes) |
+     | Lev VOD (`lev_vod`) | rent, with price | Ticketing system's JSON API | ✅ ~370 films, ~310 matched, ₪19.90 |
+     | Disney+ (`disney_plus`) | stream, **estimated** | Inferred from TMDB only: Disney-owned titles that TMDB lists on Disney+ in all of GB, DE, FR, ES, PL | ✅ ~850 titles; accuracy check pending (`docs/disney-plus-israel-checklist.md`) |
+     | Cinematheque VOD | rent | Public HTML pages (found open in Phase 4 research; re-check robots.txt) | **Planned** (next) |
+     | yes / Sting+, Cellcom (public showcases) | stream, **partial** | To research | **Planned** |
+     | HOT, Partner | — | Behind logins: manual curation, user reports or a partnership | Open question |
+     | Kan, Reshet 13 | — | Block non-browser clients; we won't get around it | Ask them, or skip |
+   - Disney+ is estimated because its `robots.txt` disallows crawlers and no data provider covers it in Israel. Estimated sources set `SourceInfo.estimated`: their offers say "Likely available", have no link, and give way to TMDB's own data if TMDB ever lists the service there.
    - The research on these endpoints builds on the open-source Eifo project (github.com/barakbl/eifo, MIT), credited in each source module.
-3. **The title API merges both** into one `Offer` list: `key` (`tmdb:<id>` or `catalog:<source>`), `source`, optional `provider_id`, `url`, `price`, `partial`. Catalog offers also count for `has_offers` and `available_in`. Catalog reads fail open: if Postgres is down, TMDB data is still served.
-4. **Links go only to the service itself.** A card links when we know the title's page on that service (catalog sources provide it). We never link to TMDB's or JustWatch's pages, which would only send users to a site doing the same job as ours. TMDB-sourced cards show no link.
-5. Syncs run nightly from the `catalog-sync` Compose service (`python -m app.catalog schedule`: 04:30 Israel time, configurable; on start it catches up if any source's last success is over 20 h old; Saturdays also retry unmatched titles). `python -m app.catalog status` shows each source's last run and exits 1 if one is stale or failed (the service's health check). Manual runs: `python -m app.catalog sync all`. The API image runs `alembic upgrade head` on start.
+3. **The title API merges both** into one `Offer` list per group: `key` (`tmdb:<provider_id>` or `catalog:<source>`), `source` (`tmdb`/`catalog`), optional `provider_id`, `name`, `logo_url`, `url`, `price` (`amount_minor`, `currency`), `partial`, `estimated`. Catalog offers count for `has_offers` and `available_in`. Catalog reads fail open: if Postgres is down, TMDB data is still served.
+4. **Links go only to the service itself.** A card links when we know the title's page on that service (catalog sources provide it). We never link to TMDB's or JustWatch's pages (that sends users to a site doing the same job). TMDB-sourced cards have no link; estimated ones neither.
+5. **Syncs run nightly** from the `catalog-sync` Compose service (`python -m app.catalog schedule`): 04:30 Israel time (`CATALOG_SYNC_TIME`, `CATALOG_SYNC_TIMEZONE`); on start it catches up if any source's last success is over 20 h old; it waits in 15-minute wall-clock steps (survives sleep); Saturdays it also retries unmatched titles; a failed source waits for the next night. `python -m app.catalog status` shows each source's last run and exits 1 if one is stale or failed (the service's health check).
 
-(Superseded: the original `LinkResolver` chain, `provider_links.yaml` and `/go/{token}` click redirect. Search-URL templates and the TMDB watch page were dropped as link targets; click tracking returns with analytics in Phase 5 if links warrant it.)
+(Superseded in Phase 4: the original `LinkResolver` chain, `provider_links.yaml` search-URL templates, the TMDB watch-page fallback and the `/go/{token}` click redirect. Click tracking may return with analytics, for catalog links only.)
 
 ---
 
 ## 2. Tech Stack & System Architecture
 
 ### Stack
-- **Backend:** Python 3.12, **FastAPI**, Pydantic v2, `httpx2.AsyncClient` (pooled, with retries), `redis-py` asyncio, SQLAlchemy 2.0 async + `asyncpg`, Alembic, `slowapi` rate limiting, `structlog`, and Pillow for poster palettes. Managed with `uv`, tested with pytest, `httpx2.MockTransport` serving TMDB-shaped fixtures, and fakeredis.
-- **Frontend: Next.js 16 (App Router) + TypeScript, on Node 26 LTS with pnpm.** It provides SSR and SEO for shareable title pages (`/he/title/movie/603`), mature i18n through `next-intl`, and `proxy.ts` (formerly middleware) for geo detection and locale routing. Supporting libraries: Tailwind CSS v4 (logical properties), Radix UI and `cmdk` for accessible comboboxes and sheets, Framer Motion for micro-interactions, and TanStack Query for client caching and request deduplication. Types are generated from FastAPI's OpenAPI spec with `openapi-typescript`, giving end-to-end type safety.
-- **App language registry:** UI locales `en`, `he`; TMDB languages `en-US`, `he-IL`.
-- **Data stores:** PostgreSQL 16 (analytics and title dimension), Redis (cache and rate-limit store).
-- **Deploy (suggested):** web on Vercel, API on Fly.io or Render (Docker), Neon or Supabase Postgres, Upstash Redis.
+- **Backend:** Python 3.12, FastAPI, Pydantic v2 + pydantic-settings, `httpx2` (async HTTP, retries), `redis-py` asyncio, SQLAlchemy 2 async + `asyncpg`, Alembic, Pillow (poster palettes), PyYAML, `tzdata`. Own small rate limiter (Redis, per visitor IP). Managed with `uv`; tested with pytest + anyio, `httpx2.MockTransport` serving TMDB-shaped fixtures, fakeredis, and in-memory SQLite (`aiosqlite`) for the catalog.
+- **Frontend:** Next.js 16 (App Router) + TypeScript ~6.0 on Node 26 with pnpm; React 19; `next-intl` 4; Tailwind CSS 4 (logical properties only); `openapi-fetch` with types generated by `openapi-typescript` from FastAPI's OpenAPI spec; `country-flag-icons` (SVG). Deliberately **no** cmdk / Radix / TanStack Query / Framer Motion: own ARIA combobox, native `<dialog>` sheets, a session `Map` cache. Tests: Vitest + Testing Library (jsdom).
+- **Data stores:** PostgreSQL 16 (catalog now; analytics planned), Redis 7 (cache, rate limits).
+- **Infra:** Docker Compose (postgres, redis, api, catalog-sync, web); GitHub Actions CI (`.github/workflows/ci.yml`: API lint/format/tests + OpenAPI freshness; web lint/typecheck/format/tests + types freshness + build; `docker compose build`).
+- **Deploy (Planned, Phase 7):** web on Vercel, API + catalog-sync on Fly.io/Render (Docker), Neon/Supabase Postgres, Upstash Redis.
 
 ### Country registry (MVP: IL, US, GB)
-- One backend file, `app/config/countries.yaml`, is the single source of truth:
-  ```yaml
-  default: US
-  countries:
-    - { code: IL, enabled: true, default_locale: he, currency: ILS }
-    - { code: US, enabled: true, default_locale: en, currency: USD }
-    - { code: GB, enabled: true, default_locale: en, currency: GBP }
-  ```
-- `/v1/countries` returns only enabled countries, intersected with TMDB's supported regions, so a misconfigured code cannot appear. The frontend never hardcodes the list: it renders whatever the API returns.
-- Every endpoint that takes `country` validates it against the registry and returns 422 for anything else. Analytics only ever records enabled codes.
-- **Geo default:** if the detected country is enabled, use it. Otherwise fall back to `default` (or to IL when the UI locale is `he`). A small note in the selector says "More countries coming soon."
-- Per-country provider search templates live in `provider_links.yaml`, keyed by country. The MVP curates only IL/US/GB providers (e.g. IL: Netflix, Disney+, Apple TV, yes+/STING+, HOT, Partner TV, Cellcom TV; GB: Sky/NOW, BBC iPlayer, ITVX, Channel 4; US: Max, Hulu, Peacock, Paramount+).
-- **Expanding later:** add an entry to `countries.yaml` (and optionally its provider templates). The `countries` DB table is seeded and synced from the YAML on startup. The "available in other countries" empty state also lists only enabled countries.
+- `apps/api/app/config/countries.yaml` is the single source of truth: `default` (US), `locale_defaults` (`he: IL`), and `countries` with `code` + `enabled`.
+- `/v1/countries` returns enabled countries intersected with TMDB's regions, named in the UI language (from TMDB's region list). The frontend never hardcodes the list.
+- Every endpoint that takes `country` validates it against the registry (422 otherwise), via `CountryDep`.
+- **Country choice order (web):** URL `?country=` → `WTW_COUNTRY` cookie → `/v1/geo` (CDN header, falling back to the locale default, then `default`). Title URLs always carry a valid country.
+- Catalog sources declare their own country (all IL today).
 
 ### Request flow
 ```
-Browser ──> Next.js (SSR, i18n, geo header -> default country)
-              │  /api/* rewrite
-              ▼
-           FastAPI ──> Redis cache ──miss──> TMDB / DeepLink API
-              │
-              ├─ BackgroundTasks -> analytics insert (non-blocking)
-              └─ /go/{token} -> log click -> 302 to provider
+Browser ──> Next.js (SSR, i18n, locale routing in proxy.ts)
+  │           │ pages: src/lib/api/server.ts (forwards visitor IP + geo headers)
+  │           ▼
+  └─ /api/* ─> rewrite ─> FastAPI ──> Redis cache ──miss──> TMDB
+                            │
+                            └─> Postgres (catalog: offers, services)  ◀── catalog-sync (nightly)
+                                                                           ├─ Israeli sources (PoliteHttp)
+                                                                           └─ TMDB (matching, Disney+ estimate)
 ```
 
 ### API surface (v1)
-- `GET /v1/search?q=&lang=&page=` returns autocomplete items: id, media_type, title, original_title, year, poster thumb (w92).
-- `GET /v1/titles/{media_type}/{id}?lang=&country=` returns title details, ambient `palette`, and grouped offers `{stream[], rent[], buy[], free[]}`, each with provider, logo, link_type and `/go` URL. It also returns `available_in_countries[]` for the empty state.
-- `GET /v1/countries?lang=` returns the **enabled** countries from the registry (MVP: IL, US, GB), with localized names.
-- `GET /v1/geo` returns the detected country (from a CDN header: `CF-IPCountry` or `x-vercel-ip-country`).
-- `POST /v1/events` (via sendBeacon) receives client-side events such as search-select and country-change.
-- `GET /go/{token}` handles click tracking and redirect.
-- `GET /v1/stats/trending?window=7d&country=` is internal and admin-keyed, for future dashboards.
+- `GET /health`: liveness.
+- `GET /v1/search?q=&lang=&page=`: autocomplete items (id, media_type, title, original_title, year, poster). Hebrew queries search TMDB in he-IL.
+- `GET /v1/titles/{media_type}/{id}?lang=&country=`: details, `palette`, `availability` (`country`, `has_offers`, `offers {stream, rent, buy, free}`, `available_in`), `attribution`.
+- `GET /v1/countries?lang=`: enabled countries with names, plus `default`.
+- `GET /v1/geo?lang=`: detected country and the country to preselect.
+- `GET /v1/services?country=&lang=`: services a visitor can mark as theirs: our catalog's for that country first, then TMDB's in its per-country display order (a catalog estimate TMDB also lists appears once).
+- **Planned (Phase 5):** `POST /v1/events` (sendBeacon), `GET /v1/stats/trending` (admin-keyed).
+- Errors: `{"error": {"code", "message"}}` with stable codes; request validation keeps FastAPI's 422 `detail`.
 
-### Caching strategy
+### Caching (Redis, prefix `wtw:v1:`, fail-open)
 | Data | Key | TTL |
 |---|---|---|
-| Autocomplete | `s:{lang}:{normalized_q}` | 24h |
-| Title details + palette | `t:{type}:{id}:{lang}` | 7d |
+| Autocomplete | `s:{language}:{page}:{normalized_q}` | 24h |
+| Title details | `t:{type}:{id}:{language}` | 7d |
 | Watch providers (all countries, one TMDB call) | `wp:{type}:{id}` | 6h |
-| Deep links | `dl:{type}:{id}:{country}` | 12h |
-| Regions / provider catalog | `regions:{lang}` | 7d |
+| Regions (country names) | `regions:{language}` | 7d |
+| Provider list per country | `providers:{type}:{country}:{language}` | 24h |
+| Poster palette | `pal:{poster_path}` | 30d |
 
-- One TMDB call per title returns availability for every country, so switching countries needs no new upstream call.
-- The client debounces input (250 ms), requires at least 2 characters, cancels stale requests with `AbortController`, and TanStack Query keeps results for the session.
-- Cache misses are protected against stampedes with a short Redis lock. Responses carry `Cache-Control` so the CDN can cache them.
+- Catalog offers are read from Postgres per request (indexed lookup), not cached, so syncs show up immediately.
+- Cache misses are protected against stampedes with a short Redis lock. Responses carry `Cache-Control`. If Redis is down, the API serves uncached.
+- Client: 250 ms debounce, ≥ 2 characters, stale requests aborted, session cache.
 
-### Project structure (monorepo)
+### Project structure
 ```
-wheretowatch/
-  docker-compose.yml          # postgres, redis, api, web
-  apps/api/
-    app/main.py
-    app/config/countries.yaml  # country registry (IL, US, GB)
-    app/core/{config,countries,i18n,cache,deps,errors,rate_limit}.py
-    app/clients/{tmdb,streaming_availability}.py
-    app/services/{search,titles,countries,palette,links,analytics}.py   # geo lives in countries
-    app/catalog/{base,runner,matcher,repository}.py  sources/{freetv,lev}.py
-    app/db/{models,session}.py   migrations/ (Alembic)
-    app/models/  (SQLAlchemy)   app/schemas/api.py (Pydantic contract)
-    app/routers/{health,v1,events,go,stats}.py
-    alembic/   tests/
-  apps/web/
-    src/app/[locale]/{page.tsx,title/[type]/[id]/page.tsx,layout.tsx}
-    src/components/{SearchCombobox,CountrySelector,OfferGroup,ProviderCard,AmbientBackdrop}.tsx
-    src/i18n/{routing.ts,request.ts}   messages/{en,he}.json
-    src/lib/api/{schema.ts (generated), client.ts}  proxy.ts (Next 16's renamed middleware)
+docker-compose.yml        postgres, redis, api, catalog-sync, web
+apps/api/
+  app/main.py             create_app(settings, tmdb_transport=, redis=, db_engine=)
+  app/config/countries.yaml
+  app/core/               config, countries, i18n, cache, deps, errors, rate_limit
+  app/clients/            tmdb.py (only TMDB caller), polite_http.py (catalog syncs)
+  app/services/           search, titles (TMDB + catalog merge), countries (+ geo), providers (/v1/services), palette
+  app/catalog/            base, runner, matcher, repository, scheduler, __main__ (CLI), sources/{freetv,lev,disney_plus}
+  app/db/                 models (catalog_sources, catalog_items, sync_runs), session
+  app/schemas/api.py      public API contract
+  app/routers/            health, v1
+  migrations/             Alembic (0001_catalog, 0002_estimated_sources)
+  scripts/                export_openapi.py, record_fixtures.py
+  tests/                  pytest; fixtures/ (hand-written) and fixtures/recorded/ (real TMDB)
+apps/web/
+  src/proxy.ts            locale routing; clean x-forwarded-for on /api/*
+  src/app/[locale]/       layout (html lang/dir, MyServicesProvider), page (home), title/[type]/[id]/page, error
+  src/components/         SearchCombobox, HomeSearch, CountryPicker, TitleCountryPicker, MyServicesPicker,
+                          MyServicesProvider, OfferTabs, Flag/FlagFrame, ErrorState, LocaleSwitch, SiteHeader/Footer
+  src/lib/                country, my-services, client-ip, title, highlight;  api/{schema (generated), client, server, search}
+  src/i18n/               locales, routing, request, navigation
+  messages/{en,he}.json   all UI text
+docs/                     disney-plus-israel-checklist.md (manual accuracy check), next-session-prompt.md
 ```
 
 ---
 
-## 3. Database Schema & Analytics Design
+## 3. Database
 
-**Engine:** PostgreSQL. It handles relational dimensions together with append-only event tables, monthly partitioning, materialized views, `pg_trgm` for query clustering, and JSONB. Event tables can move to TimescaleDB or ClickHouse later without changing the API.
+### Catalog (built, Phase 4)
+- `catalog_sources(key PK, name_en, name_he, country, website_url, partial, estimated, tmdb_provider_id, last_sync_at, last_sync_ok)`: upserted from each source's `SourceInfo` on sync.
+- `catalog_items(id, source_key FK, external_id, media_type, offer_type, title_he, title_en, year, url, price_minor, currency, extra JSON, active, first_seen_at, last_seen_at, match_status ('pending'|'matched'|'unmatched'|'manual'), tmdb_id, match_score, matched_at)`; UNIQUE(source_key, external_id); index (media_type, tmdb_id).
+- `sync_runs(id, source_key FK, started_at, finished_at, ok, fetched, created, updated, deactivated, error)`.
+- Migrations: Alembic in `apps/api/migrations/`; the API container runs `alembic upgrade head` on start.
 
-### Dimensions
-- `titles(id PK, tmdb_id, media_type ENUM('movie','tv'), original_title, title_en, title_he, year, poster_path, first_seen_at, UNIQUE(tmdb_id, media_type))`: upserted lazily when a title is viewed.
-- `providers(id PK = tmdb_provider_id, name, logo_path, updated_at)`
-- `countries(code CHAR(2) PK, name_en, name_he)`
-- `visitors(id UUID PK, first_seen_at, ua_family, device_type)`: an anonymous ID from a first-party cookie. No IP is stored. If needed, an IP is stored only as a salted hash with a daily-rotating salt.
-
-### Facts (append-only, `PARTITION BY RANGE (occurred_at)` monthly)
-- `search_events(id BIGSERIAL, occurred_at TIMESTAMPTZ, visitor_id, session_id, query_raw, query_norm, query_lang, ui_locale, country_code, result_count, latency_ms)`
-- `title_views(id, occurred_at, visitor_id, session_id, title_id FK, country_code, ui_locale, source ENUM('autocomplete','direct','share'), offers_count, available BOOL)`
-- `country_changes(id, occurred_at, visitor_id, from_code, to_code, was_auto_detected BOOL)`
-- `provider_clicks(id, occurred_at, visitor_id, session_id, title_id, provider_id, country_code, offer_type ENUM('stream','rent','buy','free','ads'), link_type ENUM('deep','search','tmdb'), position SMALLINT)`
-
-Indexes: `(occurred_at)` BRIN on each fact table, `(title_id, occurred_at)`, `(country_code, occurred_at)`, and `GIN(query_norm gin_trgm_ops)`.
-
-### Rollups for trending dashboards
-- `mv_daily_title_stats(day, title_id, country_code, views, clicks, unique_visitors)` refreshed concurrently by a scheduled job every 15 minutes (APScheduler in-process, or a cron container).
-- `mv_daily_provider_stats(day, provider_id, country_code, offer_type, clicks)`
-- `mv_zero_result_queries(day, query_norm, count)` surfaces data gaps.
-- Trending score: `views_24h * 1.0 + clicks_24h * 3.0`, time-decayed, computed from the daily MV plus a live delta.
-
-**Writes** never block user responses. Events go through FastAPI `BackgroundTasks` into a small batched async writer. Redis Streams can be added later if volume requires it.
-
-**Privacy:** anonymous IDs only, a cookie/consent banner (GDPR and Israel's Privacy Protection Law, Amendment 13), raw events kept for 13 months, aggregates kept indefinitely.
+### Analytics (Planned, Phase 5)
+Anonymous, append-only, never blocking a response (FastAPI background tasks / batched writer).
+- Dimensions: `titles(tmdb_id, media_type, …)` upserted lazily; `visitors(id UUID, first_seen_at, ua_family, device_type)` from a first-party cookie. No raw IPs (at most a salted hash with a daily-rotating salt).
+- Facts (monthly partitions): `search_events(occurred_at, visitor_id, session_id, query_raw, query_norm, query_lang, ui_locale, country_code, result_count, latency_ms)`, `title_views(occurred_at, visitor_id, title, country_code, ui_locale, source, offers_count, available)`, `country_changes(from_code, to_code, was_auto_detected)`, `service_clicks(occurred_at, visitor_id, title, offer_key, country_code, offer_type)` — only for links we show (catalog services).
+- Rollups: daily title stats, zero-result queries (data gaps), trending score `views_24h + 3 × clicks_24h`, time-decayed.
+- "My services" stays on the device and is **not** collected unless a later decision changes that (and then only aggregated, with consent).
+- Privacy: consent banner (GDPR, Israel's Privacy Protection Law Amendment 13), raw events kept 13 months.
 
 ---
 
-## 4. i18n & RTL/LTR Strategy
+## 4. i18n & RTL/LTR
 
-### Routing and direction
-- Locale-prefixed routes `/en/...` and `/he/...` come from a `next-intl` routing config with one registry: `locales = [{code:'en', dir:'ltr', tmdb:'en-US'}, {code:'he', dir:'rtl', tmdb:'he-IL'}]`. Adding a language means adding one entry and one `messages/xx.json`.
-- The root layout renders `<html lang={locale} dir={dir}>`. `proxy.ts` picks the locale from the cookie, then `Accept-Language`, then `en`.
-- **Layout uses CSS logical properties only** (`ms-*`, `pe-*`, `start-*`, `text-start`, `inset-inline`), enforced by a lint rule that bans `ml-`, `pl-`, `left-` and similar. Directional icons (chevrons, back arrows) flip with `rtl:-scale-x-100`, while media/play icons do not.
-- **Mixed-direction text:** titles render inside `<bdi>` or `dir="auto"` so English titles in a Hebrew UI, or the reverse, never scramble punctuation or years.
-- **Fonts:** display uses Fraunces (editorial serif, Latin) with Frank Ruhl Libre (Hebrew serif) as the pairing. UI text uses Inter + Heebo. Both come through `next/font` with script-specific `unicode-range` subsets, so each locale loads only the glyphs it needs.
-- Messages use ICU (plurals and gender). Numbers, prices and dates use `Intl.*`. Country names come from `Intl.DisplayNames(locale, {type:'region'})`, so no country translations need to be maintained.
-
-### Search handling
-- **Query script detection** on the backend: if the query contains Hebrew characters (`[\u0590-\u05FF]`), search TMDB with `language=he-IL`. Otherwise use the UI locale's TMDB language. TMDB matches translated and alternative titles, so "הסנדק" finds *The Godfather*.
-- **Result display:** the localized title is the primary line. If it differs, the original title appears as a secondary line, and the original title is the fallback when no Hebrew translation exists.
-- **Normalization for analytics and cache keys:** NFKC, lowercase, collapse whitespace, strip Hebrew niqqud (`\u0591-\u05C7`) and geresh/quote variants, so "ספיידרמן" and "ספיידר-מן" group together.
-- The backend has its own small i18n layer only for a few server strings (error messages). All UI copy lives in the frontend.
+- Locale-prefixed routes `/en/...` and `/he/...` (`next-intl`, `localePrefix: always`), one registry in `src/i18n/locales.ts` (`en` ltr / TMDB `en-US`; `he` rtl / TMDB `he-IL`). Adding a language: a registry entry plus `messages/xx.json` (keys must match across locales; a test checks it).
+- `<html lang dir>` comes from `app/[locale]/layout.tsx`. First visit uses `Accept-Language`; the locale cookie only remembers an explicit switch.
+- **Logical CSS properties only** (`ms-`, `pe-`, `start-`, `text-start`, `inset-inline`), enforced by a local ESLint rule plus a CSS check (`pnpm lint`). Directional icons flip with `rtl:-scale-x-100`.
+- **Mixed-direction text:** names and titles in inline `<bdi>` (or `dir="auto"`) inside blocks that follow the page direction, so Latin names align with Hebrew ones in RTL.
+- Fonts: Fraunces + Frank Ruhl Libre (display), Inter + Heebo (UI), via `next/font`, per-script subsets.
+- Country names come from TMDB's region list in the UI language. Prices and lists use `Intl.NumberFormat` / `Intl.ListFormat`.
+- **Search:** a query containing Hebrew searches TMDB in he-IL, otherwise in the UI's TMDB language. Queries are normalized (NFKC, lowercase, collapse whitespace, strip niqqud and geresh variants) for cache keys and (later) analytics. Python source writes non-ASCII as `\N{...}` escapes.
 
 ---
 
-## 5. UI/UX Concept
+## 5. UI/UX
 
 ### Visual direction: "Midnight Cinema, editorial"
-- Near-black base `#0B0B0F` with film grain (a subtle SVG noise overlay at 3% opacity). An oversized serif headline sets the editorial tone: "Where to watch *anything*." / "איפה לראות *הכל*."
-- **Ambient color:** the backend extracts a 3-color palette from the poster (Pillow quantize on the w185 image, cached with the title). The frontend renders two blurred radial gradients from that palette behind the hero, crossfading over 600 ms. A contrast guard keeps text at WCAG AA.
-- **Glass surfaces:** `backdrop-blur-xl`, `bg-white/5`, 1px `white/10` borders for the search panel, country sheet and offer cards. If `backdrop-filter` is unsupported, the solid fallback takes over.
-- **Motion:** spring-based dropdown reveal, staggered card entry (40 ms), poster shared-element transition from autocomplete to the title hero, and haptic-feeling press states (scale 0.97). Everything respects `prefers-reduced-motion`.
+- Near-black base, oversized serif headline ("Where to watch *anything*." / Hebrew equivalent), glass surfaces (`.glass`: translucent fill, 1 px line, backdrop blur, solid fallback).
+- Ambient light from a 3-colour poster palette (API) behind the title hero. **Planned (Phase 6):** crossfades, staggered card entry, shared poster transition, press states, all respecting `prefers-reduced-motion`; contrast guard.
 
-### User flow
-1. **Landing:** headline, a large search field, and a country "pill" next to it (🇮🇱 Israel ▾, auto-detected).
-2. **Typing:** a glass dropdown with up to 8 suggestions, each with a poster thumbnail, title, year and a Movie/TV badge. It supports keyboard navigation, shows skeleton rows while loading, and highlights the matched part of the title.
-3. **Select:** navigates to `/[locale]/title/movie/603?country=IL`, a shareable, SSR'd page with OG image.
-4. **Title page:** blurred backdrop hero with ambient gradient, poster, title, year, runtime and genres. A sticky segmented control **Stream · Rent · Buy · Free** (empty tabs hidden), then a grid of provider cards (logo, name, price/quality if known, CTA "Open in Netflix ↗" or "Search on Netflix").
-5. **Country switch on the title page** re-renders instantly, because all-country data is already cached.
-6. **Empty state:** "Not streaming in Israel right now. Available in 🇺🇸 🇬🇧" (enabled countries only), with tap-to-switch.
-7. The footer carries JustWatch/TMDB attribution, which is required.
+### User flow (built)
+1. **Home:** headline, search box, the country pill (SVG flag, auto-detected) and the **My services** button.
+2. **Typing:** dropdown with up to 8 suggestions (poster, highlighted match, year, Movie/TV badge, original title); full keyboard support.
+3. **Select:** `/[locale]/title/{movie|tv}/{id}?country=IL`, SSR, shareable, with metadata.
+4. **Title page:** backdrop + poster hero, facts, tagline, overview; "Where to watch" with country and My services pickers; tabs **Stream · Rent · Buy · Free** (empty ones hidden). Provider cards show logo (or a two-letter badge), name, price ("From ₪19.90"), "Partial catalog" / dashed "Likely available" labels, and link only to the service's own page. Attribution names JustWatch/TMDB and the Israeli catalogs.
+5. **My services:** the visitor ticks the services they have (saved in the `WTW_SERVICES` cookie on the device, never sent to the API). Title pages then open on the first tab with one of theirs, list theirs first with a "Yours" badge, and show "On your services: …" / "Not on your services here."; each card has an add/remove toggle. Order is fixed at page load so cards don't jump.
+6. **Country switch** on a title page replaces the URL without scrolling (all countries' data is cached).
+7. **Empty state:** "Not available in {country}", with chips for other enabled countries that have it.
 
-### Key components
-- `SearchCombobox`: ARIA combobox (cmdk). On mobile it opens full-screen with the input pinned to the top.
-- `CountrySelector`: a bottom sheet on mobile and a popover on desktop. In the MVP it shows the three enabled countries as a simple list with flags and a "More countries coming soon" note. The component is already built with the search input, "Detected"/"Recent" sections and A–Z grouping, which turn on automatically once more than about 6 countries are enabled. **Flags use SVG (`circle-flags` / `flag-icons`) rather than emoji**, because Windows does not render flag emoji.
-- `OfferGroup` / `ProviderCard`, `AmbientBackdrop`, `LocaleSwitch` (EN | עב), `Skeleton`.
+### Components
+`SearchCombobox`, `CountryPicker` (native `<dialog>`: bottom sheet on phones, panel on desktop; filter box above 6 countries), `MyServicesPicker` (top 24 + the visitor's own, filter, "Show all"), `OfferTabs` (WAI-ARIA tabs, arrow keys follow reading direction), `Flag` (server-only SVG), `LocaleSwitch`, `ErrorState`.
 
 ### Mobile-first details
-- Touch targets of at least 44 px and safe-area insets.
-- The input uses `inputmode="search"` and `enterkeyhint="search"`.
-- A PWA manifest makes the app installable. LCP is kept under 2 s on 4G through `next/image` with TMDB as the image loader.
+Touch targets ≥ 44 px, safe-area insets, `inputmode="search"`. **Planned (Phase 6):** PWA manifest, OG images, Lighthouse ≥ 90 mobile.
 
 ---
 
@@ -198,20 +187,22 @@ Indexes: `(occurred_at)` BRIN on each fact table, `(title_id, occurred_at)`, `(c
 
 | Phase | Scope | Exit criteria |
 |---|---|---|
-| **0. Foundations** | Monorepo, `docker-compose` (pg, redis), uv + pnpm, lint/format (ruff, eslint, prettier), CI (GitHub Actions), `.env.example`, TMDB key | `docker compose up` serves the API `/health` and the web hello page |
-| **1. Backend core** | TMDB client, `/search`, `/titles`, `/countries`, `/geo`, Redis caching, rate limits, palette service, tests with recorded fixtures | pytest green; Hebrew and English searches return correct items |
-| **2. Frontend shell + i18n** | Next.js app, `next-intl` routing, `dir` switching, design tokens, fonts, logical-property lint, OpenAPI type generation | `/en` and `/he` render mirrored layouts correctly |
-| **3. Core experience** | SearchCombobox, CountrySelector with geo default and the IL/US/GB registry, title page with grouped offers, empty state, attribution | End-to-end: search → select → see providers for IL, US and GB; other codes rejected |
-| **4. Israeli catalog** | Postgres catalog tables + Alembic, source plugins (FreeTV, Lev VOD), sync runner, TMDB matcher, merged offers in the title API; cards link only to the service itself, never to TMDB | A real sync fills the catalog; matched titles show Israeli services with links and prices |
-| **4b. My services** | `/v1/services?country=` (catalog + TMDB services), picker on home and title pages, saved in a device cookie; title pages open on the visitor's tab, list their services first, badge them and summarize "On your services: …" | A visitor ticks Netflix + FreeTV once and every title page leads with them |
-| **5. Analytics** | Alembic schema, partitions, batched event writer, client events via beacon, MVs + refresh job, `/stats/trending` | Events land in the DB; the trending query returns expected top titles |
-| **6. Polish** | Ambient gradients, motion, shared transitions, PWA, OG images, a11y audit, Lighthouse ≥ 90 mobile | Design QA pass on iOS Safari, Android Chrome and desktop |
-| **7. Launch** | Deploy, Sentry, uptime checks, consent banner, TMDB/JustWatch compliance review | Public URL live |
+| **0. Foundations** ✅ | Monorepo, Docker Compose, uv + pnpm, lint/format, CI, `.env.example`, TMDB key | `docker compose up` serves `/health` and the web page |
+| **1. Backend core** ✅ | TMDB client, search/titles/countries/geo, Redis cache, rate limits, palette, recorded fixtures | Hebrew and English searches correct; pytest green |
+| **2. Frontend shell + i18n** ✅ | Next.js, next-intl routing, RTL, tokens, fonts, logical-property lint, generated API types | `/en` and `/he` render mirrored layouts |
+| **3. Core experience** ✅ | Search combobox, country picker with geo default, title page with offer tabs, empty state, attribution | search → select → providers for IL/US/GB |
+| **4. Israeli catalog** ✅ | Catalog tables + Alembic, source plugins, sync runner, TMDB matcher, merged offers, platform-only links; FreeTV, Lev VOD, Disney+ estimate | Israeli services appear on title pages with links/prices |
+| **4b. My services** ✅ | `/v1/services`, picker, device cookie, title pages lead with the visitor's services | Tick once, every title page leads with them |
+| **4c. Nightly sync** ✅ | `catalog-sync` service, catch-up, `status` health check | Catalogs refresh without manual runs |
+| **4d. More Israeli sources** | Cinematheque VOD; partial sources (Sting+/yes, Cellcom showcase); matcher overrides + review CLI; Disney+ estimate tuned from the checklist | More Israeli titles, fewer wrong matches |
+| **5. Analytics** | Event tables, batched writer, beacon events, rollups, `/v1/stats/trending` | Events land; trending returns expected titles |
+| **6. Polish** | Motion, transitions, PWA, OG images, a11y audit, Playwright E2E, Lighthouse ≥ 90 | Design QA on iOS Safari, Android Chrome, desktop |
+| **7. Launch** | Deploy (incl. catalog-sync), Sentry, uptime, consent banner, TMDB commercial-license / JustWatch compliance review, production XFF trust | Public URL live |
 
 ---
 
 ## Verification
-- **Backend:** pytest with TMDB fixtures served through `httpx2.MockTransport`, covering the search language routing (a Hebrew query uses he-IL), country registry validation (IL/US/GB accepted, `DE` gets 422, a non-enabled geo country falls back to the default), offer grouping, resolver fallback order, `/go` logging and redirecting, and normalization. A smoke test runs against the live TMDB API with a real key in CI (nightly).
-- **Frontend:** Vitest for utilities (locale registry, country list), and Playwright end-to-end in both `en` and `he` locales at mobile (390×844) and desktop viewports. It covers autocomplete keyboard navigation, country switching, offer tabs, RTL mirroring (screenshot diffs) and outbound links that hit `/go`.
-- **Manual:** run `docker compose up`, then search "Inception" and "הסנדק" with the country set to IL, US and GB. Then add a fourth country to `countries.yaml` and confirm it appears with no code change. Check the provider lists against the TMDB website. Click a provider and confirm a `provider_clicks` row appears, then refresh the MVs and query `/v1/stats/trending`.
-- **Performance and accessibility:** Lighthouse CI budget, plus an axe scan in Playwright.
+- **API:** `uv run ruff check . ; uv run ruff format --check . ; uv run pytest` (no network, no real Redis or Postgres: fake TMDB transport, fakeredis, SQLite). Covers search language routing, country validation, offer grouping and merging, catalog sync rules, matcher, source parsers, Disney+ estimate, `/v1/services`, scheduler (fake clock), fail-open paths.
+- **Web:** `pnpm lint ; pnpm typecheck ; pnpm format:check ; pnpm test ; pnpm build` (Vitest helpers + component tests in jsdom). **Planned:** Playwright E2E in `en` + `he`, mobile + desktop, axe scan.
+- **Contract:** after API schema changes, `uv run python scripts/export_openapi.py` then `pnpm gen:api`; CI fails on stale files.
+- **Manual:** `docker compose up --build`; search "Inception" and "הסנדק" in IL/US/GB; a FreeTV title (e.g. *Tatami*, movie/1084066) and a Lev title (*The King's Speech*, movie/45269) in IL; tick services in My services; `docker compose exec catalog-sync python -m app.catalog status`.
