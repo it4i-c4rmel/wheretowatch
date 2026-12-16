@@ -1,0 +1,16 @@
+{
+  "id": 1399,
+  "results": {
+    "IL": {
+      "link": "https://www.themoviedb.org/tv/1399-game-of-thrones/watch?locale=IL",
+      "flatrate": [
+        {
+          "provider_id": 1899,
+          "provider_name": "Max",
+          "logo_path": "/max.jpg",
+          "display_priority": 1
+        }
+      ]
+    }
+  }
+}

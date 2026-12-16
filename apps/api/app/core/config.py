@@ -1,8 +1,11 @@
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+APP_DIR = Path(__file__).resolve().parent.parent
 
 
 class Settings(BaseSettings):
@@ -19,13 +22,23 @@ class Settings(BaseSettings):
     app_env: Literal["development", "test", "production"] = "development"
     app_version: str = "0.1.0"
 
+    # TMDB
     tmdb_api_read_token: SecretStr | None = None
+    tmdb_base_url: str = "https://api.themoviedb.org/3"
+    tmdb_image_base_url: str = "https://image.tmdb.org/t/p"
+    tmdb_timeout_seconds: float = 5.0
+    tmdb_max_retries: int = 2
 
     database_url: str = "postgresql+asyncpg://wtw:wtw@localhost:5432/wheretowatch"
     redis_url: str = "redis://localhost:6379/0"
 
     # Comma-separated list of allowed browser origins.
     cors_origins: str = "http://localhost:3000"
+
+    # Requests per client per minute on /v1/*. 0 disables rate limiting.
+    rate_limit_per_minute: int = 120
+
+    countries_file: Path = APP_DIR / "config" / "countries.yaml"
 
     @property
     def cors_origin_list(self) -> list[str]:
@@ -34,6 +47,12 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.app_env == "production"
+
+    @property
+    def tmdb_token(self) -> str | None:
+        if self.tmdb_api_read_token is None:
+            return None
+        return self.tmdb_api_read_token.get_secret_value() or None
 
 
 @lru_cache

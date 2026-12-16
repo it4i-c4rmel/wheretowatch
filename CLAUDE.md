@@ -26,8 +26,8 @@ A mobile-first web app. A user searches a movie or TV show, picks a country, and
 
 | Area | Choice |
 |---|---|
-| API | Python 3.12, FastAPI, Pydantic v2 + pydantic-settings, httpx (async), redis-py asyncio, uv |
-| API tests | pytest, respx (mock TMDB), `httpx2` for Starlette's TestClient, ruff |
+| API | Python 3.12, FastAPI, Pydantic v2 + pydantic-settings, httpx2 (async HTTP), redis-py asyncio, Pillow, PyYAML, uv |
+| API tests | pytest (+ anyio for async tests), `httpx2.MockTransport` serving TMDB fixtures, fakeredis, ruff |
 | Web | Next.js 16 App Router, React 19, TypeScript 6.0, pnpm 12, Node 26 |
 | Data | PostgreSQL 16 (analytics), Redis 7 (cache, rate limits) |
 | Infra | Docker Compose locally; GitHub Actions CI (`.github/workflows/ci.yml`) |
@@ -38,12 +38,13 @@ A mobile-first web app. A user searches a movie or TV show, picks a country, and
 apps/api/
   app/main.py              create_app(): middleware, routers, lifespan
   app/config/              countries.yaml (country registry)
-  app/core/                config.py (Settings), cache.py, http.py, i18n.py ...
+  app/core/                config (Settings), countries (registry), i18n (locales, Hebrew text),
+                           cache (Redis, fail-open), deps, errors, rate_limit
   app/clients/             tmdb.py (only place that talks to TMDB)
-  app/services/            business logic (search, titles, countries, geo, palette)
-  app/schemas/             Pydantic response models (the public API contract)
-  app/routers/             thin HTTP layer: validate -> service -> schema
-  tests/                   pytest; fixtures/ holds recorded TMDB JSON
+  app/services/            business logic: search, titles, countries (+ geo), palette
+  app/schemas/api.py       Pydantic response models (the public API contract)
+  app/routers/             thin HTTP layer: health.py, v1.py (validate -> service -> schema)
+  tests/                   pytest; conftest.py has FakeTmdb; fixtures/ holds TMDB-shaped JSON
 apps/web/
   src/app/                 Next.js routes (locale routing arrives in Phase 2)
   src/lib/                 api client and helpers
@@ -51,6 +52,14 @@ PLAN.md  PROGRESS.md  docker-compose.yml  .env.example
 ```
 
 Layering: routers → services → clients. Routers hold no business logic; only `clients/` make outbound HTTP calls.
+
+## Coding conventions
+
+- **API errors** use `{"error": {"code", "message"}}` with stable `code`s (the web app translates by code). Request-validation errors keep FastAPI's 422 `detail` shape.
+- **Non-ASCII in Python source:** write characters as named escapes, e.g. `"\N{HEBREW LETTER ALEF}"`. (In this environment, `\uXXXX` escapes in tool input get decoded into raw characters before they reach the file.) Real Hebrew text is fine in tests and fixtures; ruff's RUF001 is disabled for `tests/`.
+- **Tests** never hit the network or a real Redis: build the app with `create_app(settings, tmdb_transport=..., redis=fakeredis.FakeAsyncRedis())` (see `tests/conftest.py`). Async unit tests use `pytest.mark.anyio`.
+- New TMDB fixtures follow `<endpoint>_<id>_<language>.json` in `tests/fixtures/`.
+- Every endpoint that accepts `country` or `lang` uses `CountryDep` / `LocaleDep` from `app/core/deps.py`.
 
 ## Commands
 

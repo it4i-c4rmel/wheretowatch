@@ -1,0 +1,82 @@
+{
+  "id": 27205,
+  "results": {
+    "US": {
+      "link": "https://www.themoviedb.org/movie/27205-inception/watch?locale=US",
+      "flatrate": [
+        {
+          "provider_id": 8,
+          "provider_name": "Netflix",
+          "logo_path": "/netflix.jpg",
+          "display_priority": 0
+        }
+      ],
+      "rent": [
+        {
+          "provider_id": 2,
+          "provider_name": "Apple TV",
+          "logo_path": "/appletv.jpg",
+          "display_priority": 4
+        },
+        {
+          "provider_id": 10,
+          "provider_name": "Amazon Video",
+          "logo_path": "/amazon.jpg",
+          "display_priority": 2
+        }
+      ],
+      "buy": [
+        {
+          "provider_id": 2,
+          "provider_name": "Apple TV",
+          "logo_path": "/appletv.jpg",
+          "display_priority": 4
+        }
+      ],
+      "free": [
+        {
+          "provider_id": 73,
+          "provider_name": "Tubi TV",
+          "logo_path": "/tubi.jpg",
+          "display_priority": 20
+        }
+      ],
+      "ads": [
+        {
+          "provider_id": 73,
+          "provider_name": "Tubi TV",
+          "logo_path": "/tubi.jpg",
+          "display_priority": 20
+        },
+        {
+          "provider_id": 300,
+          "provider_name": "Pluto TV",
+          "logo_path": "/pluto.jpg",
+          "display_priority": 30
+        }
+      ]
+    },
+    "GB": {
+      "link": "https://www.themoviedb.org/movie/27205-inception/watch?locale=GB",
+      "rent": [
+        {
+          "provider_id": 10,
+          "provider_name": "Amazon Video",
+          "logo_path": "/amazon.jpg",
+          "display_priority": 3
+        }
+      ]
+    },
+    "DE": {
+      "link": "https://www.themoviedb.org/movie/27205-inception/watch?locale=DE",
+      "flatrate": [
+        {
+          "provider_id": 8,
+          "provider_name": "Netflix",
+          "logo_path": "/netflix.jpg",
+          "display_priority": 0
+        }
+      ]
+    }
+  }
+}

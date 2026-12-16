@@ -1,0 +1,21 @@
+{
+  "id": 1399,
+  "name": "Game of Thrones",
+  "original_name": "Game of Thrones",
+  "original_language": "en",
+  "overview": "Seven noble families fight for control of the mythical land of Westeros.",
+  "tagline": "Winter is coming.",
+  "first_air_date": "2011-04-17",
+  "episode_run_time": [
+    60
+  ],
+  "number_of_seasons": 8,
+  "genres": [
+    {
+      "id": 10765,
+      "name": "Sci-Fi & Fantasy"
+    }
+  ],
+  "poster_path": null,
+  "backdrop_path": null
+}

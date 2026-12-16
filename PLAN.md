@@ -35,7 +35,7 @@ WhereToWatch is a mobile-first web app. A user types a movie or show title, pick
 ## 2. Tech Stack & System Architecture
 
 ### Stack
-- **Backend:** Python 3.12, **FastAPI**, Pydantic v2, `httpx.AsyncClient` (pooled, with retries), `redis-py` asyncio, SQLAlchemy 2.0 async + `asyncpg`, Alembic, `slowapi` rate limiting, `structlog`, and Pillow for poster palettes. Managed with `uv`, tested with pytest and respx (the test client uses `httpx2`, which Starlette now requires).
+- **Backend:** Python 3.12, **FastAPI**, Pydantic v2, `httpx2.AsyncClient` (pooled, with retries), `redis-py` asyncio, SQLAlchemy 2.0 async + `asyncpg`, Alembic, `slowapi` rate limiting, `structlog`, and Pillow for poster palettes. Managed with `uv`, tested with pytest, `httpx2.MockTransport` serving TMDB-shaped fixtures, and fakeredis.
 - **Frontend: Next.js 16 (App Router) + TypeScript, on Node 26 LTS with pnpm.** It provides SSR and SEO for shareable title pages (`/he/title/movie/603`), mature i18n through `next-intl`, and `proxy.ts` (formerly middleware) for geo detection and locale routing. Supporting libraries: Tailwind CSS v4 (logical properties), Radix UI and `cmdk` for accessible comboboxes and sheets, Framer Motion for micro-interactions, and TanStack Query for client caching and request deduplication. Types are generated from FastAPI's OpenAPI spec with `openapi-typescript`, giving end-to-end type safety.
 - **App language registry:** UI locales `en`, `he`; TMDB languages `en-US`, `he-IL`.
 - **Data stores:** PostgreSQL 16 (analytics and title dimension), Redis (cache and rate-limit store).
@@ -96,12 +96,12 @@ wheretowatch/
   apps/api/
     app/main.py
     app/config/countries.yaml  # country registry (IL, US, GB)
-    app/core/{config,cache,db,logging,security}.py
+    app/core/{config,countries,i18n,cache,deps,errors,rate_limit}.py
     app/clients/{tmdb,streaming_availability}.py
-    app/services/{search,titles,links,palette,geo,analytics}.py
+    app/services/{search,titles,countries,palette,links,analytics}.py   # geo lives in countries
     app/links/{resolvers.py,provider_links.yaml}
-    app/models/  (SQLAlchemy)   app/schemas/ (Pydantic)
-    app/routers/{search,titles,countries,events,go,stats}.py
+    app/models/  (SQLAlchemy)   app/schemas/api.py (Pydantic contract)
+    app/routers/{health,v1,events,go,stats}.py
     alembic/   tests/
   apps/web/
     src/app/[locale]/{page.tsx,title/[type]/[id]/page.tsx,layout.tsx}
@@ -205,7 +205,7 @@ Indexes: `(occurred_at)` BRIN on each fact table, `(title_id, occurred_at)`, `(c
 ---
 
 ## Verification
-- **Backend:** pytest with `respx`-mocked TMDB fixtures, covering the search language routing (a Hebrew query uses he-IL), country registry validation (IL/US/GB accepted, `DE` gets 422, a non-enabled geo country falls back to the default), offer grouping, resolver fallback order, `/go` logging and redirecting, and normalization. A smoke test runs against the live TMDB API with a real key in CI (nightly).
+- **Backend:** pytest with TMDB fixtures served through `httpx2.MockTransport`, covering the search language routing (a Hebrew query uses he-IL), country registry validation (IL/US/GB accepted, `DE` gets 422, a non-enabled geo country falls back to the default), offer grouping, resolver fallback order, `/go` logging and redirecting, and normalization. A smoke test runs against the live TMDB API with a real key in CI (nightly).
 - **Frontend:** Vitest for utilities (locale registry, country list), and Playwright end-to-end in both `en` and `he` locales at mobile (390×844) and desktop viewports. It covers autocomplete keyboard navigation, country switching, offer tabs, RTL mirroring (screenshot diffs) and outbound links that hit `/go`.
 - **Manual:** run `docker compose up`, then search "Inception" and "הסנדק" with the country set to IL, US and GB. Then add a fourth country to `countries.yaml` and confirm it appears with no code change. Check the provider lists against the TMDB website. Click a provider and confirm a `provider_clicks` row appears, then refresh the MVs and query `/v1/stats/trending`.
 - **Performance and accessibility:** Lighthouse CI budget, plus an axe scan in Playwright.
