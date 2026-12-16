@@ -10,6 +10,8 @@ COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev
 COPY app ./app
+COPY alembic.ini ./
+COPY migrations ./migrations
 
 FROM python:3.12-slim AS runtime
 RUN useradd --create-home --uid 1000 app
@@ -21,4 +23,6 @@ USER app
 EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=5 \
     CMD ["python", "-c", "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).status == 200 else 1)"]
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]
+# Apply database migrations, then serve. Catalog syncs run separately:
+#   docker compose exec api python -m app.catalog sync all
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers"]

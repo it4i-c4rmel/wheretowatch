@@ -51,13 +51,15 @@
     "rent": "Rent",
     "buy": "Buy",
     "free": "Free",
-    "via": "Watch options on TMDB",
+    "open": "Open on the service",
+    "price": "From {price}",
+    "partial": "Partial catalog",
     "opensNewTab": "(opens in a new tab)",
     "noneTitle": "Not available in {country} right now",
     "noneBody": "It isn't streaming, for rent or to buy there at the moment.",
     "elsewhere": "Available in",
     "nowhere": "We couldn't find it on any service in the countries we cover yet.",
-    "attribution": "Availability data from <justwatch>JustWatch</justwatch> via <tmdb>TMDB</tmdb>."
+    "attribution": "Availability data from <justwatch>JustWatch</justwatch> via <tmdb>TMDB</tmdb>, plus the catalogs of Israeli services (FreeTV, Lev), updated daily."
   },
   "Errors": {
     "title": "Something went wrong",

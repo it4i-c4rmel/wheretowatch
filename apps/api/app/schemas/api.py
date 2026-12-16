@@ -33,11 +33,23 @@ class SearchResponse(BaseModel):
 # --- titles ------------------------------------------------------------------
 
 
+class Price(BaseModel):
+    amount_minor: int = Field(description="In the currency's minor unit (agorot, cents)")
+    currency: str
+
+
 class Offer(BaseModel):
-    provider_id: int
+    key: str = Field(description="Stable id: 'tmdb:<provider_id>' or 'catalog:<source>'")
+    source: Literal["tmdb", "catalog"] = Field(
+        description="tmdb: JustWatch data via TMDB; catalog: our own sync of the service"
+    )
+    provider_id: int | None = Field(None, description="TMDB provider id (tmdb offers only)")
     name: str
     logo_url: str | None = None
     display_priority: int
+    url: str | None = Field(None, description="The title on the service itself, when known")
+    price: Price | None = None
+    partial: bool = Field(False, description="The service's catalog is only partly known")
 
 
 class OfferGroups(BaseModel):
@@ -51,7 +63,6 @@ class Availability(BaseModel):
     country: str
     has_offers: bool
     offers: OfferGroups
-    watch_page_url: str | None = Field(None, description="TMDB watch page for this country")
     available_in: list[str] = Field(
         default_factory=list,
         description="Other enabled countries where the title has at least one offer",

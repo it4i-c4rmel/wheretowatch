@@ -337,18 +337,6 @@
           "offers": {
             "$ref": "#/components/schemas/OfferGroups"
           },
-          "watch_page_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Watch Page Url",
-            "description": "TMDB watch page for this country"
-          },
           "available_in": {
             "items": {
               "type": "string"
@@ -518,9 +506,31 @@
       },
       "Offer": {
         "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "Stable id: 'tmdb:<provider_id>' or 'catalog:<source>'"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "tmdb",
+              "catalog"
+            ],
+            "title": "Source",
+            "description": "tmdb: JustWatch data via TMDB; catalog: our own sync of the service"
+          },
           "provider_id": {
-            "type": "integer",
-            "title": "Provider Id"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Id",
+            "description": "TMDB provider id (tmdb offers only)"
           },
           "name": {
             "type": "string",
@@ -540,11 +550,40 @@
           "display_priority": {
             "type": "integer",
             "title": "Display Priority"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url",
+            "description": "The title on the service itself, when known"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Price"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partial": {
+            "type": "boolean",
+            "title": "Partial",
+            "description": "The service's catalog is only partly known",
+            "default": false
           }
         },
         "type": "object",
         "required": [
-          "provider_id",
+          "key",
+          "source",
           "name",
           "display_priority"
         ],
@@ -585,6 +624,25 @@
         },
         "type": "object",
         "title": "OfferGroups"
+      },
+      "Price": {
+        "properties": {
+          "amount_minor": {
+            "type": "integer",
+            "title": "Amount Minor",
+            "description": "In the currency's minor unit (agorot, cents)"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount_minor",
+          "currency"
+        ],
+        "title": "Price"
       },
       "SearchItem": {
         "properties": {

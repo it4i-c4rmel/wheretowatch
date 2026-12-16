@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Path, Query, Request, Response
 
 from app.clients.tmdb import MediaType
-from app.core.deps import CacheDep, CountryDep, LocaleDep, RegistryDep, TmdbDep
+from app.core.deps import CacheDep, CountryDep, LocaleDep, RegistryDep, SessionsDep, TmdbDep
 from app.schemas.api import (
     CountriesResponse,
     ErrorResponse,
@@ -50,12 +50,15 @@ async def title(
     registry: RegistryDep,
     lang: LocaleDep,
     country: CountryDep,
+    sessions: SessionsDep,
     media_type: MediaType,
     tmdb_id: Annotated[int, Path(ge=1)],
 ) -> TitleResponse:
     """Title details plus where to stream, rent or buy it in `country`."""
     response.headers["Cache-Control"] = "public, max-age=600"
-    return await get_title(tmdb, cache, registry, media_type, tmdb_id, lang, country)
+    return await get_title(
+        tmdb, cache, registry, media_type, tmdb_id, lang, country, sessions=sessions
+    )
 
 
 @router.get("/countries", response_model=CountriesResponse, tags=["countries"])

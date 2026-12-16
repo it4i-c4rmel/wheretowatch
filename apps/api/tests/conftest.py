@@ -96,6 +96,7 @@ def settings() -> Settings:
         app_env="test",
         tmdb_api_read_token="test-token",
         rate_limit_per_minute=0,
+        database_url="",  # catalog tests pass their own SQLite engine
     )
 
 

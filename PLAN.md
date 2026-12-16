@@ -19,16 +19,20 @@ WhereToWatch is a mobile-first web app. A user types a movie or show title, pick
 | **Watchmode API** | Good | About 50 countries | **Yes**: web, iOS and Android deep links | Paid, with a limited free tier |
 | JustWatch | — | Best coverage | Yes | No public API, partner/commercial agreement only |
 
-### Recommendation: TMDB backbone plus a pluggable deep-link enrichment layer
-1. **TMDB is the source of truth** for search, autocomplete, metadata, images, provider lists, provider logos and region lists. It is free, covers the most countries, and handles Hebrew well.
-2. **`LinkResolver` chain (Strategy pattern).** For each provider and offer, the backend tries resolvers in order and returns the best link plus a `link_type`:
-   1. `DeepLinkResolver`: the Streaming Availability API (or Watchmode) adapter. It returns the exact title URL where coverage exists. It is optional and feature-flagged by API key.
-   2. `ProviderSearchResolver`: a curated per-provider URL template that opens a search for the title on the platform (`provider_links.yaml`, e.g. Netflix `https://www.netflix.com/search?q={title}`, Apple TV, Prime Video, Disney+, plus local providers such as yes/HOT/Cellcom TV for Israel). This still lands the user one tap from the title.
-   3. `TmdbWatchPageResolver`: TMDB's per-country watch page, the guaranteed fallback.
-3. The UI shows `link_type` honestly: "Open in Netflix" for a deep link, "Search on Netflix" for a search link.
-4. All outbound links go through **`GET /go/{token}`**, a server-side redirect that logs the click before issuing a 302. This tracks clicks reliably, including when JS is blocked, and keeps the resolver logic server-side.
+### Decision (revised in Phase 4): TMDB backbone plus our own Israeli catalog
+1. **TMDB is the source of truth** for search, autocomplete, metadata, images, and availability in every country it covers (data from JustWatch). It is free, covers the most countries, and handles Hebrew well.
+2. **TMDB/JustWatch misses most Israeli services** (35 IL providers, but no yes, HOT, Sting+, Cellcom TV, Partner TV, Kan or FreeTV), and Israel is the app's focus. None of these services offers a public catalog API, so we **sync their catalogs ourselves** where that is open and permitted, and store them in Postgres (`catalog_items`):
+   - A **source** is a small plugin (`app/catalog/sources/*.py`) with metadata (`SourceInfo`) and `fetch()`, returning `CatalogEntry`s (external id, type, Hebrew/English title, year, the title's page on the service, price).
+   - The **sync runner** upserts entries by `(source, external_id)`, deactivates titles a source stopped listing, records every run in `sync_runs`, and refuses to deactivate anything when a run returns under half of the previous catalog (a sign the source changed, not that titles left).
+   - The **matcher** links each item to a TMDB id via `search/movie` or `search/tv` in he-IL and en-US, scoring title similarity × year agreement. It accepts only a confident, unambiguous best candidate; everything else stays `unmatched` (stored, not shown). Wrong services on a page are worse than a missing one.
+   - Rules for sources: public, unauthenticated endpoints only; `robots.txt` respected (checked by `PoliteHttp`); an honest User-Agent; one request per host at a time with a 1 s gap; no headless browsers to get past bot protection; no subscriber logins.
+   - Status: **FreeTV** (stream) and **Lev VOD** (rent, with price) are live. **Cinematheque VOD** is next (HTML). **Disney+ is excluded** (its `robots.txt` disallows all crawlers; TMDB doesn't list it for IL either). **yes, HOT, Partner, Cellcom** need partial sources, manual curation or a partnership (labeled "partial catalog" in the UI via `SourceInfo.partial`).
+   - The research on these endpoints builds on the open-source Eifo project (github.com/barakbl/eifo, MIT), credited in each source module.
+3. **The title API merges both** into one `Offer` list: `key` (`tmdb:<id>` or `catalog:<source>`), `source`, optional `provider_id`, `url`, `price`, `partial`. Catalog offers also count for `has_offers` and `available_in`. Catalog reads fail open: if Postgres is down, TMDB data is still served.
+4. **Links go only to the service itself.** A card links when we know the title's page on that service (catalog sources provide it). We never link to TMDB's or JustWatch's pages, which would only send users to a site doing the same job as ours. TMDB-sourced cards show no link.
+5. Syncs run from the CLI (`python -m app.catalog sync all`), daily. The Docker image runs `alembic upgrade head` on start.
 
-**Decision point (Phase 4):** whether to pay for a deep-link provider. The architecture works without one; adding one later only requires a key and an adapter.
+(Superseded: the original `LinkResolver` chain, `provider_links.yaml` and `/go/{token}` click redirect. Search-URL templates and the TMDB watch page were dropped as link targets; click tracking returns with analytics in Phase 5 if links warrant it.)
 
 ---
 
@@ -99,7 +103,8 @@ wheretowatch/
     app/core/{config,countries,i18n,cache,deps,errors,rate_limit}.py
     app/clients/{tmdb,streaming_availability}.py
     app/services/{search,titles,countries,palette,links,analytics}.py   # geo lives in countries
-    app/links/{resolvers.py,provider_links.yaml}
+    app/catalog/{base,runner,matcher,repository}.py  sources/{freetv,lev}.py
+    app/db/{models,session}.py   migrations/ (Alembic)
     app/models/  (SQLAlchemy)   app/schemas/api.py (Pydantic contract)
     app/routers/{health,v1,events,go,stats}.py
     alembic/   tests/
@@ -197,7 +202,7 @@ Indexes: `(occurred_at)` BRIN on each fact table, `(title_id, occurred_at)`, `(c
 | **1. Backend core** | TMDB client, `/search`, `/titles`, `/countries`, `/geo`, Redis caching, rate limits, palette service, tests with recorded fixtures | pytest green; Hebrew and English searches return correct items |
 | **2. Frontend shell + i18n** | Next.js app, `next-intl` routing, `dir` switching, design tokens, fonts, logical-property lint, OpenAPI type generation | `/en` and `/he` render mirrored layouts correctly |
 | **3. Core experience** | SearchCombobox, CountrySelector with geo default and the IL/US/GB registry, title page with grouped offers, empty state, attribution | End-to-end: search → select → see providers for IL, US and GB; other codes rejected |
-| **4. Links layer** | `LinkResolver` chain, `provider_links.yaml` for the IL/US/GB providers, `/go/{token}` redirect; optional deep-link adapter behind a flag (verify IL coverage) | Every offer has a working link with the correct `link_type` |
+| **4. Israeli catalog** | Postgres catalog tables + Alembic, source plugins (FreeTV, Lev VOD), sync runner, TMDB matcher, merged offers in the title API; cards link only to the service itself, never to TMDB | A real sync fills the catalog; matched titles show Israeli services with links and prices |
 | **5. Analytics** | Alembic schema, partitions, batched event writer, client events via beacon, MVs + refresh job, `/stats/trending` | Events land in the DB; the trending query returns expected top titles |
 | **6. Polish** | Ambient gradients, motion, shared transitions, PWA, OG images, a11y audit, Lighthouse ≥ 90 mobile | Design QA pass on iOS Safari, Android Chrome and desktop |
 | **7. Launch** | Deploy, Sentry, uptime checks, consent banner, TMDB/JustWatch compliance review | Public URL live |

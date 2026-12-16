@@ -1,0 +1,391 @@
+"""Catalog layer: sync rules, the TMDB matcher, source parsers and the title-API merge.
+
+Uses an in-memory SQLite database; no network.
+"""
+
+from collections.abc import AsyncIterator, Iterator
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import fakeredis
+import httpx2
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.pool import StaticPool
+
+from app.catalog import matcher, repository
+from app.catalog.base import CatalogEntry, CatalogSourceError, KnownItem, SourceInfo
+from app.catalog.runner import match_pending, sync_source
+from app.catalog.sources import freetv, lev
+from app.clients.tmdb import TmdbClient
+from app.core.config import Settings
+from app.db.models import Base, CatalogItem
+from app.db.session import make_sessionmaker
+from app.main import create_app
+from tests.conftest import FakeTmdb
+
+NOW = datetime(2026, 12, 16, 12, 0, tzinfo=UTC)
+INFO = SourceInfo("demo", "Demo", "Demo", "IL", "https://demo.example/")
+
+
+def sqlite_engine() -> AsyncEngine:
+    return create_async_engine(
+        "sqlite+aiosqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
+    )
+
+
+@pytest.fixture
+async def engine() -> AsyncIterator[AsyncEngine]:
+    engine = sqlite_engine()
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    yield engine
+    await engine.dispose()
+
+
+def entry(n: int, **kw: Any) -> CatalogEntry:
+    defaults: dict[str, Any] = {
+        "external_id": str(n),
+        "media_type": "movie",
+        "offer_type": "stream",
+        "title_he": f"title {n}",
+        "year": 2000 + n % 20,
+        "url": f"https://demo.example/{n}",
+    }
+    return CatalogEntry(**(defaults | kw))
+
+
+class ListSource:
+    info = INFO
+
+    def __init__(self, entries: list[CatalogEntry] | Exception) -> None:
+        self.entries = entries
+        self.known: dict[str, KnownItem] = {}
+
+    async def fetch(self, http: Any, known: dict[str, KnownItem]) -> list[CatalogEntry]:
+        self.known = known
+        if isinstance(self.entries, Exception):
+            raise self.entries
+        return self.entries
+
+
+# --- sync rules ------------------------------------------------------------------
+
+
+@pytest.mark.anyio
+async def test_sync_creates_updates_and_deactivates(engine: AsyncEngine) -> None:
+    sessions = make_sessionmaker(engine)
+    run = await sync_source(sessions, ListSource([entry(1), entry(2), entry(3)]), http=None)
+    assert (run.ok, run.created, run.fetched) == (True, 3, 3)
+
+    async with sessions() as session:
+        item = await session.scalar(select(CatalogItem).where(CatalogItem.external_id == "1"))
+        item.match_status, item.tmdb_id = "matched", 42
+        await session.commit()
+
+    source = ListSource([entry(1, title_he="renamed"), entry(2)])
+    run = await sync_source(sessions, source, http=None)
+
+    assert (run.created, run.updated, run.deactivated) == (0, 1, 1)
+    assert set(source.known) == {"1", "2", "3"}  # sources can skip work for known titles
+    async with sessions() as session:
+        rows = {r.external_id: r for r in await session.scalars(select(CatalogItem))}
+    assert rows["1"].match_status == "pending"  # renamed: match again
+    assert rows["3"].active is False
+    assert rows["2"].match_status == "pending" and rows["2"].active
+
+
+@pytest.mark.anyio
+async def test_a_sync_that_lost_most_titles_changes_nothing(engine: AsyncEngine) -> None:
+    sessions = make_sessionmaker(engine)
+    await sync_source(sessions, ListSource([entry(n) for n in range(40)]), http=None)
+
+    run = await sync_source(sessions, ListSource([entry(n) for n in range(5)]), http=None)
+
+    assert run.ok is False and "refusing" in (run.error or "")
+    async with sessions() as session:
+        active = (await session.scalars(select(CatalogItem).where(CatalogItem.active))).all()
+    assert len(active) == 40
+
+
+@pytest.mark.anyio
+async def test_a_failing_source_is_recorded_and_keeps_old_data(engine: AsyncEngine) -> None:
+    sessions = make_sessionmaker(engine)
+    await sync_source(sessions, ListSource([entry(1)]), http=None)
+
+    run = await sync_source(sessions, ListSource(CatalogSourceError("layout changed")), http=None)
+
+    assert run.ok is False and "layout changed" in (run.error or "")
+    async with sessions() as session:
+        assert (await session.scalar(select(CatalogItem))).active is True
+
+
+@pytest.mark.anyio
+async def test_a_value_the_source_skipped_is_kept(engine: AsyncEngine) -> None:
+    sessions = make_sessionmaker(engine)
+    async with sessions() as session:
+        await repository.upsert_source(session, INFO)
+        await repository.apply_sync(session, "demo", [entry(1, year=1999)], NOW)
+        await session.commit()
+        counts = await repository.apply_sync(session, "demo", [entry(1, year=None)], NOW)
+        await session.commit()
+        item = await session.scalar(select(CatalogItem))
+    assert counts.updated == 0 and item.year == 1999
+
+
+# --- matcher -----------------------------------------------------------------------
+
+
+def cand(tmdb_id: int, *titles: str, year: int | None = None, pop: float = 1.0):
+    return matcher.Candidate(tmdb_id, titles, year, pop)
+
+
+def test_exact_title_and_year_match() -> None:
+    result = matcher.choose(["הסנדק"], 1972, [cand(238, "הסנדק", "The Godfather", year=1972)])
+    assert result.tmdb_id == 238 and result.score == 1.0
+
+
+def test_same_title_different_years_is_resolved_by_the_year() -> None:
+    films = [cand(1, "Dune", year=1984, pop=50), cand(2, "Dune", year=2021, pop=90)]
+    assert matcher.choose(["Dune"], 1984, films).tmdb_id == 1
+
+
+def test_same_title_without_a_year_is_ambiguous() -> None:
+    films = [cand(1, "Dune", year=1984), cand(2, "Dune", year=2021)]
+    assert matcher.choose(["Dune"], None, films).tmdb_id is None
+
+
+def test_a_different_title_is_not_matched() -> None:
+    result = matcher.choose(["Love Island - Adel"], 2024, [cand(5, "Love Island", year=2024)])
+    assert result.tmdb_id is None
+
+
+def test_a_series_dated_by_a_later_season_still_matches() -> None:
+    shows = [cand(3, "Shtisel", year=2013)]
+    assert matcher.choose(["Shtisel"], 2019, shows, "tv").tmdb_id == 3
+    assert matcher.choose(["Shtisel"], 2010, shows, "tv").tmdb_id is None  # before it aired
+
+
+def test_a_two_year_gap_needs_an_exact_title() -> None:
+    assert matcher.choose(["Sybil"], 2017, [cand(4, "Sybil", year=2019)]).tmdb_id == 4
+    assert matcher.choose(["Sybill"], 2017, [cand(4, "Sybil", year=2019)]).tmdb_id is None
+
+
+def test_a_far_year_is_not_matched() -> None:
+    assert matcher.choose(["Heat"], 2010, [cand(9, "Heat", year=1995)]).tmdb_id is None
+
+
+@pytest.mark.anyio
+async def test_find_match_searches_both_languages(fake_tmdb: FakeTmdb) -> None:
+    fake_tmdb.add(
+        "/3/search/movie",
+        json_body={"results": [{"id": 7, "title": "Let It Rain", "release_date": "2024-02-01"}]},
+        when={"language": "en-US"},
+    )
+    fake_tmdb.add(
+        "/3/search/movie",
+        json_body={"results": [{"id": 7, "title": "שירד גשם", "release_date": "2024-02-01"}]},
+        when={"language": "he-IL"},
+    )
+    tmdb = TmdbClient(
+        "t",
+        base_url="https://api.themoviedb.org/3",
+        image_base_url="https://image.tmdb.org/t/p",
+        transport=httpx2.MockTransport(fake_tmdb.handler),
+    )
+    try:
+        result = await matcher.find_match(tmdb, "movie", "שירד גשם", "Let It Rain", 2024)
+    finally:
+        await tmdb.aclose()
+    assert result.tmdb_id == 7
+
+
+# --- sources -----------------------------------------------------------------------
+
+
+def test_freetv_items_become_entries() -> None:
+    page = {
+        "meta": {"totalCount": 3},
+        "items": [
+            {"id": 1, "type": "VOD", "title": "הסנדק", "year": 1972, "webUrl": "https://web.freetv.tv/movie,1/x,1"},
+            {"id": 2, "type": "SERIAL", "title": "שטיסל - עונה 2", "webUrl": "https://web.freetv.tv/series,2/y,2"},
+            {"id": 3, "type": "LIVE", "title": "channel"},
+        ],
+    }  # fmt: skip
+    items, total = freetv.parse_page(page)
+    entries = [e for e in map(freetv.to_entry, items) if e]
+
+    assert total == 3
+    assert [(e.external_id, e.media_type, e.title_he, e.year) for e in entries] == [
+        ("1", "movie", "הסנדק", 1972),
+        ("2", "tv", "שטיסל", None),
+    ]
+    assert entries[0].offer_type == "stream" and entries[0].url.startswith("https://web.freetv")
+
+
+def test_freetv_rejects_an_unknown_shape() -> None:
+    with pytest.raises(CatalogSourceError):
+        freetv.parse_page({"data": []})
+
+
+def test_lev_keeps_vod_titles_on_offer_now() -> None:
+    now = datetime(2026, 12, 16, 12, 0, tzinfo=lev._TZ)
+    day = timedelta(days=1)
+
+    def row(pid: int, fid: int, start: datetime | None, end: datetime | None = None, **kw):
+        fmt = "%Y-%m-%d %H:%M:%S"
+        return {
+            "id": pid,
+            "featureId": fid,
+            "venueTypeId": kw.pop("venue", 101),
+            "featureName": kw.pop("he", "תן לגשם | VOD"),
+            "featureAdditionalName": kw.pop("en", "Let It Rain"),
+            "vodStartDateTime": start.strftime(fmt) if start else None,
+            "vodEndDateTime": end.strftime(fmt) if end else None,
+            "dateTime": kw.pop("dt", "2026-01-01 00:00:00"),
+        }
+
+    payload = {
+        "presentations": [
+            row(1, 10, now - day),  # on offer, open-ended
+            row(2, 10, now - day, dt="2026-06-01 00:00:00"),  # same film, newer row wins
+            row(3, 11, now + day),  # not yet
+            row(4, 12, now - 2 * day, now - day),  # ended
+            row(5, 13, None),  # never on sale
+            row(6, 14, now - day, venue=1),  # a cinema screening, not VOD
+        ]
+    }
+    rows = lev.parse_listing(payload, now)
+    assert [(r["id"], r["featureId"]) for r in rows] == [(2, 10)]
+
+    e = lev.to_entry(rows[0])
+    assert (e.external_id, e.title_he, e.title_en, e.offer_type) == (
+        "10",
+        "תן לגשם",
+        "Let It Rain",
+        "rent",
+    )
+    assert e.url == "https://ticket.lev.co.il/feature/10"  # fmt: skip
+
+
+# --- title API merge ------------------------------------------------------------
+
+
+@pytest.fixture
+def catalog_client(
+    settings: Settings, fake_tmdb: FakeTmdb, engine: AsyncEngine, anyio_backend: str
+) -> Iterator[tuple[TestClient, Any]]:
+    for lang in ("en-US", "he-IL"):
+        fake_tmdb.add_fixture("/3/movie/27205", f"movie_27205_{lang}.json", when={"language": lang})
+    fake_tmdb.add_fixture("/3/movie/27205/watch/providers", "movie_27205_providers.json")
+    app = create_app(
+        settings,
+        tmdb_transport=httpx2.MockTransport(fake_tmdb.handler),
+        redis=fakeredis.FakeAsyncRedis(),
+        db_engine=engine,
+    )
+    with TestClient(app) as client:
+        yield client, make_sessionmaker(engine)
+
+
+async def _seed(sessions: Any, *entries: CatalogEntry, tmdb_id: int = 27205) -> None:
+    async with sessions() as session:
+        await repository.upsert_source(session, INFO)
+        await repository.apply_sync(session, "demo", list(entries), NOW)
+        for item in await session.scalars(select(CatalogItem)):
+            item.match_status, item.tmdb_id = "matched", tmdb_id
+        await session.commit()
+
+
+@pytest.mark.anyio
+async def test_catalog_offers_join_the_title(catalog_client) -> None:
+    client, sessions = catalog_client
+    await _seed(sessions, entry(1, offer_type="rent", price_minor=1990, currency="ILS"))
+
+    availability = client.get("/v1/titles/movie/27205", params={"country": "IL"}).json()[
+        "availability"
+    ]
+
+    assert availability["has_offers"] is True
+    (offer,) = availability["offers"]["rent"]
+    assert offer["key"] == "catalog:demo" and offer["source"] == "catalog"
+    assert offer["url"] == "https://demo.example/1"
+    assert offer["price"] == {"amount_minor": 1990, "currency": "ILS"}
+    assert offer["provider_id"] is None
+
+    us = client.get("/v1/titles/movie/27205", params={"country": "US"}).json()["availability"]
+    assert "IL" in us["available_in"]  # TMDB has nothing for IL; our catalog does
+    assert all(o["source"] == "tmdb" for o in us["offers"]["rent"])
+
+
+@pytest.mark.anyio
+async def test_inactive_or_unmatched_items_are_not_shown(catalog_client) -> None:
+    client, sessions = catalog_client
+    await _seed(sessions, entry(1), entry(2))
+    async with sessions() as session:
+        rows = {r.external_id: r for r in await session.scalars(select(CatalogItem))}
+        rows["1"].active = False
+        rows["2"].match_status = "unmatched"
+        await session.commit()
+
+    availability = client.get("/v1/titles/movie/27205", params={"country": "IL"}).json()[
+        "availability"
+    ]
+    assert availability["has_offers"] is False
+
+
+def test_title_still_served_when_the_database_is_down(
+    settings: Settings, fake_tmdb: FakeTmdb
+) -> None:
+    for lang in ("en-US", "he-IL"):
+        fake_tmdb.add_fixture("/3/movie/27205", f"movie_27205_{lang}.json", when={"language": lang})
+    fake_tmdb.add_fixture("/3/movie/27205/watch/providers", "movie_27205_providers.json")
+    down = create_async_engine("postgresql+asyncpg://x:y@127.0.0.1:1/none")
+    app = create_app(
+        settings,
+        tmdb_transport=httpx2.MockTransport(fake_tmdb.handler),
+        redis=fakeredis.FakeAsyncRedis(),
+        db_engine=down,
+    )
+    with TestClient(app) as client:
+        response = client.get("/v1/titles/movie/27205", params={"country": "US"})
+    assert response.status_code == 200
+    assert response.json()["availability"]["has_offers"] is True
+
+
+@pytest.mark.anyio
+async def test_match_pending_marks_items(engine: AsyncEngine, fake_tmdb: FakeTmdb) -> None:
+    sessions = make_sessionmaker(engine)
+    async with sessions() as session:
+        await repository.upsert_source(session, INFO)
+        await repository.apply_sync(
+            session,
+            "demo",
+            [entry(1, title_he="הסנדק", year=1972), entry(2, title_he="אין כזה", year=2001)],
+            NOW,
+        )
+        await session.commit()
+    fake_tmdb.add(
+        "/3/search/movie",
+        json_body={"results": [{"id": 238, "title": "הסנדק", "release_date": "1972-03-14"}]},
+        when={"query": "הסנדק"},
+    )
+    fake_tmdb.add("/3/search/movie", {"results": []})
+    tmdb = TmdbClient(
+        "t",
+        base_url="https://api.themoviedb.org/3",
+        image_base_url="https://image.tmdb.org/t/p",
+        transport=httpx2.MockTransport(fake_tmdb.handler),
+    )
+    try:
+        stats = await match_pending(sessions, tmdb)
+    finally:
+        await tmdb.aclose()
+
+    assert (stats.matched, stats.unmatched, stats.failed) == (1, 1, 0)
+    async with sessions() as session:
+        rows = {r.external_id: r for r in await session.scalars(select(CatalogItem))}
+    assert (rows["1"].match_status, rows["1"].tmdb_id) == ("matched", 238)
+    assert rows["2"].match_status == "unmatched"

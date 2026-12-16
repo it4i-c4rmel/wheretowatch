@@ -177,7 +177,6 @@ export default async function TitlePage({ params, searchParams }: Props) {
             <OfferTabs
               offers={title.availability.offers}
               kinds={nonEmptyKinds(title.availability.offers)}
-              watchUrl={title.availability.watch_page_url ?? null}
             />
           ) : (
             <NoOffers

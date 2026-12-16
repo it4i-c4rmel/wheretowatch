@@ -224,20 +224,36 @@ describe("CountryPicker", () => {
 });
 
 describe("OfferTabs", () => {
-  const offer = (id: number, name: string) => ({
+  const tmdb = (id: number, name: string) => ({
+    key: `tmdb:${id}`,
+    source: "tmdb" as const,
     provider_id: id,
     name,
     display_priority: id,
     logo_url: null,
+    url: null,
+    price: null,
+    partial: false,
   });
+  const lev = {
+    key: "catalog:lev_vod",
+    source: "catalog" as const,
+    provider_id: null,
+    name: "Lev VOD",
+    display_priority: 500,
+    logo_url: null,
+    url: "https://ticket.lev.co.il/feature/10",
+    price: { amount_minor: 1990, currency: "ILS" },
+    partial: false,
+  };
   const offers = {
-    stream: [offer(8, "Netflix")],
-    rent: [offer(2, "Apple TV"), offer(3, "Google")],
+    stream: [tmdb(8, "Netflix")],
+    rent: [tmdb(2, "Apple TV"), lev],
   };
 
   it("shows only non-empty groups and switches with arrow keys", async () => {
     const user = userEvent.setup();
-    wrap(<OfferTabs offers={offers} kinds={["stream", "rent"]} watchUrl="https://tmdb.test/w" />);
+    wrap(<OfferTabs offers={offers} kinds={["stream", "rent"]} />);
 
     const tabs = screen.getAllByRole("tab");
     expect(tabs.map((t) => t.textContent)).toEqual(["Stream1", "Rent2"]);
@@ -247,16 +263,22 @@ describe("OfferTabs", () => {
     await user.keyboard("{ArrowRight}");
     expect(screen.getAllByRole("tab")[1]!.getAttribute("aria-selected")).toBe("true");
     expect(document.activeElement).toBe(screen.getAllByRole("tab")[1]);
-    const links = within(screen.getByRole("tabpanel")).getAllByRole("link");
-    expect(links.map((a) => a.getAttribute("href"))).toEqual([
-      "https://tmdb.test/w",
-      "https://tmdb.test/w",
-    ]);
-    expect(links[0]!.getAttribute("rel")).toBe("noopener noreferrer");
   });
 
-  it("renders plain cards when there is no watch page", () => {
-    wrap(<OfferTabs offers={offers} kinds={["stream", "rent"]} watchUrl={null} />);
+  it("links only to the service's own page, never to TMDB", async () => {
+    const user = userEvent.setup();
+    wrap(<OfferTabs offers={offers} kinds={["stream", "rent"]} />);
     expect(within(screen.getByRole("tabpanel")).queryByRole("link")).toBeNull();
+
+    await user.click(screen.getAllByRole("tab")[1]!);
+    const panel = screen.getByRole("tabpanel");
+    const links = within(panel).getAllByRole("link");
+    expect(links.map((a) => a.getAttribute("href"))).toEqual([
+      "https://ticket.lev.co.il/feature/10",
+    ]);
+    expect(links[0]!.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(links[0]!.textContent).toContain("Lev VOD");
+    expect(links[0]!.textContent).toMatch(/19\.90/);
+    expect(panel.textContent).toContain("Ap"); // monogram stands in for a missing logo
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useId, useRef, useState } from "react";
 
 import type { Offer, OfferGroups } from "@/lib/api/client";
@@ -13,12 +13,10 @@ type Props = {
   offers: OfferGroups;
   /** Non-empty groups, in display order. */
   kinds: OfferKind[];
-  /** TMDB's watch page for this title and country (Phase 4 adds per-provider links). */
-  watchUrl: string | null;
 };
 
 /** Stream · Rent · Buy · Free tabs (WAI-ARIA tabs, arrow keys follow reading direction). */
-export function OfferTabs({ offers, kinds, watchUrl }: Props) {
+export function OfferTabs({ offers, kinds }: Props) {
   const t = useTranslations("Offers");
   const id = useId();
   const [selected, setSelected] = useState<OfferKind | undefined>(kinds[0]);
@@ -89,15 +87,21 @@ export function OfferTabs({ offers, kinds, watchUrl }: Props) {
         className="mt-5 grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-3"
       >
         {(offers[current] ?? []).map((offer) => (
-          <ProviderCard key={offer.provider_id} offer={offer} watchUrl={watchUrl} />
+          <ProviderCard key={offer.key} offer={offer} />
         ))}
       </div>
     </div>
   );
 }
 
-function ProviderCard({ offer, watchUrl }: { offer: Offer; watchUrl: string | null }) {
+function ProviderCard({ offer }: { offer: Offer }) {
   const t = useTranslations("Offers");
+  const locale = useLocale();
+  const price = offer.price
+    ? new Intl.NumberFormat(locale, { style: "currency", currency: offer.price.currency }).format(
+        offer.price.amount_minor / 100,
+      )
+    : null;
   const body = (
     <>
       {offer.logo_url ? (
@@ -109,14 +113,20 @@ function ProviderCard({ offer, watchUrl }: { offer: Offer; watchUrl: string | nu
           className="size-12 shrink-0 rounded-xl"
         />
       ) : (
-        <span className="bg-line size-12 shrink-0 rounded-xl" aria-hidden="true" />
+        <Monogram name={offer.name} />
       )}
       <span className="min-w-0 flex-1">
         <bdi className="line-clamp-2 font-medium">{offer.name}</bdi>
-        {watchUrl && (
-          <span className="text-fg-subtle mt-0.5 flex items-center gap-1 text-xs">
-            {t("via")}
-            <ExternalIcon className="size-3.5 rtl:-scale-x-100" />
+        {(price || offer.url || offer.partial) && (
+          <span className="text-fg-subtle mt-0.5 flex flex-wrap items-center gap-x-2 text-xs">
+            {price && <span className="text-fg-muted">{t("price", { price })}</span>}
+            {offer.partial && <span>{t("partial")}</span>}
+            {offer.url && (
+              <span className="flex items-center gap-1">
+                {t("open")}
+                <ExternalIcon className="size-3.5 rtl:-scale-x-100" />
+              </span>
+            )}
           </span>
         )}
       </span>
@@ -124,10 +134,11 @@ function ProviderCard({ offer, watchUrl }: { offer: Offer; watchUrl: string | nu
   );
 
   const className = "glass flex min-h-[4.5rem] items-center gap-3 rounded-2xl p-3";
-  if (!watchUrl) return <div className={className}>{body}</div>;
+  // Link only to the service itself (its page for this title), never to a listings site.
+  if (!offer.url) return <div className={className}>{body}</div>;
   return (
     <a
-      href={watchUrl}
+      href={offer.url}
       target="_blank"
       rel="noopener noreferrer"
       className={`${className} transition hover:bg-white/[0.08] active:scale-[0.98]`}
@@ -135,5 +146,18 @@ function ProviderCard({ offer, watchUrl }: { offer: Offer; watchUrl: string | nu
       {body}
       <span className="sr-only">{t("opensNewTab")}</span>
     </a>
+  );
+}
+
+/** Stand-in logo for services we have no artwork for (we don't copy their logos). */
+function Monogram({ name }: { name: string }) {
+  const letters = name.replace(/[^\p{L}\p{N}]/gu, "").slice(0, 2);
+  return (
+    <span
+      aria-hidden="true"
+      className="bg-line text-fg flex size-12 shrink-0 items-center justify-center rounded-xl text-sm font-semibold"
+    >
+      {letters}
+    </span>
   );
 }

@@ -97,7 +97,13 @@ describe("title helpers", () => {
   });
 
   it("lists non-empty offer groups in display order", () => {
-    const offer = { provider_id: 1, name: "X", display_priority: 1 };
+    const offer = {
+      key: "tmdb:1",
+      source: "tmdb" as const,
+      name: "X",
+      display_priority: 1,
+      partial: false,
+    };
     expect(nonEmptyKinds({ free: [offer], stream: [offer], rent: [] })).toEqual(["stream", "free"]);
     expect(nonEmptyKinds({})).toEqual([]);
   });

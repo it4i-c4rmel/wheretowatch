@@ -6,6 +6,7 @@ import httpx2
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from redis.asyncio import Redis
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.clients.tmdb import TmdbClient
 from app.core.cache import Cache
@@ -13,6 +14,7 @@ from app.core.config import Settings, get_settings
 from app.core.countries import get_country_registry
 from app.core.errors import register_error_handlers
 from app.core.rate_limit import install_rate_limit
+from app.db.session import make_engine, make_sessionmaker
 from app.routers import health, v1
 
 logger = logging.getLogger(__name__)
@@ -23,8 +25,10 @@ def create_app(
     *,
     tmdb_transport: httpx2.AsyncBaseTransport | None = None,
     redis: Redis | None = None,
+    db_engine: AsyncEngine | None = None,
 ) -> FastAPI:
-    """Build the app. Tests pass a fake TMDB transport and a fake Redis."""
+    """Build the app. Tests pass a fake TMDB transport, a fake Redis and (optionally)
+    a SQLite engine. With no engine and no DATABASE_URL, catalog offers are skipped."""
     settings = settings or get_settings()
     get_country_registry()  # fail fast on a broken countries.yaml
 
@@ -42,14 +46,21 @@ def create_app(
         if not settings.tmdb_token:
             logger.warning("TMDB_API_READ_TOKEN is not set: data endpoints will return 503")
 
+        engine = db_engine
+        if engine is None and settings.database_url:
+            engine = make_engine(settings.database_url)
+
         app.state.tmdb = tmdb
         app.state.cache = Cache(client)
+        app.state.sessions = make_sessionmaker(engine) if engine is not None else None
         try:
             yield
         finally:
             await tmdb.aclose()
             if redis is None:
                 await client.aclose()
+            if engine is not None and db_engine is None:
+                await engine.dispose()
 
     app = FastAPI(
         title="WhereToWatch API",

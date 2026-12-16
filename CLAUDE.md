@@ -18,7 +18,8 @@ A mobile-first web app. A user searches a movie or TV show, picks a country, and
 - **Locales are config-driven** too: `en` (LTR, TMDB `en-US`) and `he` (RTL, TMDB `he-IL`). Adding a language means a registry entry plus a messages file.
 - **Hebrew search:** if a query contains Hebrew characters, search TMDB with `he-IL`; otherwise use the UI locale's TMDB language. Normalize queries (NFKC, lowercase, collapse whitespace, strip niqqud) for cache keys and analytics.
 - **Caching:** Redis, keys and TTLs as in `PLAN.md` §2. One TMDB watch-providers call covers every country, so cache per title, not per country. If Redis is down, the API still serves, uncached.
-- **Outbound provider links** go through `GET /go/{token}` (click logged server-side, then 302). Link types: `deep`, `search`, `tmdb`.
+- **Provider links go only to the service itself** (its page for the title, from our catalog). Never link to TMDB or JustWatch pages.
+- **Israeli catalog:** sources in `app/catalog/sources/` sync public catalogs into Postgres; the matcher links them to TMDB ids. Sources respect `robots.txt` (no headless browsers, no logins) and fetch only through `app/clients/polite_http.py`. Catalog reads fail open.
 - **Analytics writes never block a response** (background tasks). No raw IPs stored; visitors are anonymous IDs.
 - **Pages load data through `src/lib/api/server.ts`** (forwards the visitor's IP and geo headers); the browser calls `/api/*`. Show API errors by their `code` using `Errors.<code>` messages.
 - **Country choice order:** URL `?country=` → `WTW_COUNTRY` cookie → `/v1/geo` → registry default. Title URLs always carry a valid country.
@@ -43,7 +44,9 @@ apps/api/
   app/config/              countries.yaml (country registry)
   app/core/                config (Settings), countries (registry), i18n (locales, Hebrew text),
                            cache (Redis, fail-open), deps, errors, rate_limit
-  app/clients/             tmdb.py (only place that talks to TMDB)
+  app/clients/             tmdb.py (only place that talks to TMDB), polite_http.py (catalog syncs)
+  app/catalog/             Israeli catalog: sources/, runner (sync), matcher (TMDB ids), repository, CLI
+  app/db/                  SQLAlchemy models + async session;  migrations/ (Alembic)
   app/services/            business logic: search, titles, countries (+ geo), palette
   app/schemas/api.py       Pydantic response models (the public API contract)
   app/routers/             thin HTTP layer: health.py, v1.py (validate -> service -> schema)
@@ -88,6 +91,8 @@ uv sync
 uv run uvicorn app.main:app --reload          # http://localhost:8000/docs
 uv run ruff check . ; uv run ruff format --check . ; uv run pytest
 uv run python scripts/record_fixtures.py     # re-record real TMDB responses (needs token)
+uv run alembic upgrade head                   # apply DB migrations (Docker does this on start)
+uv run python -m app.catalog sync all         # sync Israeli catalogs + match to TMDB (also: match, status)
 ```
 
 Web (`apps/web`):

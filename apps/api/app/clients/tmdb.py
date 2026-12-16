@@ -63,6 +63,15 @@ class TmdbClient:
             {"query": query, "language": language, "page": page, "include_adult": "false"},
         )
 
+    async def search_titles(
+        self, media_type: MediaType, query: str, language: str
+    ) -> dict[str, Any]:
+        """Search one media type (used by the catalog matcher)."""
+        return await self._get(
+            f"search/{media_type}",
+            {"query": query, "language": language, "include_adult": "false"},
+        )
+
     async def details(self, media_type: MediaType, tmdb_id: int, language: str) -> dict[str, Any]:
         return await self._get(f"{media_type}/{tmdb_id}", {"language": language})
 

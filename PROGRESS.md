@@ -4,7 +4,7 @@ Read with `PLAN.md`. Update after every milestone: tick tasks, log decisions, re
 
 ## Current status
 
-- **Phase:** 3 — Core experience ✅ done; next is Phase 4 (links layer)
+- **Phase:** 4 — Israeli catalog ✅ first sources live (FreeTV, Lev VOD); next is "My services", then more sources
 - **Last updated:** 2026-12-16
 - **Blockers:** none. TMDB token is in `.env` (personal, non-commercial developer key).
 
@@ -16,7 +16,7 @@ Read with `PLAN.md`. Update after every milestone: tick tasks, log decisions, re
 | 1. Backend core | ✅ Done (2026-12-16) |
 | 2. Frontend shell + i18n | ✅ Done (2026-12-16) |
 | 3. Core experience | ✅ Done (2026-12-16) |
-| 4. Links layer | ⏳ |
+| 4. Israeli catalog (replaces "Links layer") | ✅ Done (2026-12-16): FreeTV + Lev VOD; more sources to come |
 | 5. Analytics | ⏳ |
 | 6. Polish | ⏳ |
 | 7. Launch | ⏳ |
@@ -73,6 +73,21 @@ Read with `PLAN.md`. Update after every milestone: tick tasks, log decisions, re
 - [x] 63 Vitest tests (27 new): helpers + component tests in jsdom for search, country picker and offer tabs; mutation-checked
 - [x] Verified end to end in Docker + browser (390 px and 1280 px, en + he): "הסנדק" → The Godfather → Netflix in IL → switch to US → 5/8/5 offers; Shtisel in GB → empty state with IL/US; no console errors
 
+## Phase 4 — Israeli catalog ✅
+
+Why: TMDB/JustWatch lists 35 providers for Israel but none of the local services (yes, HOT, Sting+, Cellcom TV, Partner TV, Kan, FreeTV), and linking cards to TMDB only sent users to a site doing the same job. So the app now keeps **its own catalog** of Israeli services next to TMDB's data. See PLAN §1.
+
+- [x] Researched every Israeli service for open, permitted catalog data (robots.txt + public endpoints; built on the Eifo project's research): FreeTV and Lev VOD are open JSON APIs; Cinematheque is open HTML (next); Disney+ disallows crawlers (excluded); yes/HOT/Partner/Cellcom are behind logins
+- [x] Postgres tables `catalog_sources`, `catalog_items`, `sync_runs` (SQLAlchemy 2 async + asyncpg, Alembic migration `0001_catalog`); the API image runs `alembic upgrade head` on start
+- [x] Sync framework (`app/catalog/`): source plugins → runner (upsert by source + external id, deactivate titles that left, refuse when a run loses over half the catalog, every run logged) → CLI `python -m app.catalog sync|match|status`
+- [x] `PoliteHttp` client (`app/clients/polite_http.py`): honest User-Agent, robots.txt checked, one request per host at a time, 1 s gap, retries
+- [x] TMDB matcher: `search/movie` / `search/tv` in he-IL and en-US; score = title similarity × year agreement; needs ≥ 0.86 and a 0.06 lead over the runner-up, else `unmatched` (stored, not shown); series may be dated by a later season; incremental (only new or changed titles)
+- [x] Sources: **FreeTV** (stream; 6,043 titles, 1,476 matched — most of the rest are clips, news items and episodes that aren't TMDB titles) and **Lev VOD** (rent, with price; 368 films, 309 matched; year and price fetched once per film, so the first sync took 19 min and later ones only fetch new films)
+- [x] Title API merges catalog offers into `offers` (new `Offer` fields `key`, `source`, `url`, `price`, `partial`; `provider_id` optional; `watch_page_url` removed); catalog countries count for `available_in`; fails open without Postgres
+- [x] Web: provider cards no longer link to TMDB; they link only to the service's own page for the title (catalog offers), show the price ("From ₪19.90"), a "Partial catalog" label where relevant, and a monogram when there's no logo; attribution now names the Israeli catalogs too
+- [x] Tests: API 101 (19 new: sync rules, matcher, both source parsers, API merge on SQLite, DB-down fail-open); web 63 (OfferTabs tests rewritten for the new link rules)
+- [x] Verified with a real sync into Docker Postgres and in the browser: *Tatami* (no IL offers on TMDB) now shows FreeTV linking to its FreeTV page (he, RTL, 375 px); *The King's Speech* in IL shows Apple TV (plain card) and Lev VOD "From ₪19.90" linking to Lev; Inception in US has no links at all; spot check of 25 non-exact matches: ~23 correct (see Next steps)
+
 ## Decisions
 
 | Date | Decision | Why |
@@ -102,15 +117,28 @@ Read with `PLAN.md`. Update after every milestone: tick tasks, log decisions, re
 | 2026-12-16 | Title URLs carry the country (`?country=IL`); the cookie only sets the default | Shared links show the same offers; the URL stays canonical through redirects |
 | 2026-12-16 | No `loading.tsx` on the title page | Streaming commits a 200 before the page can redirect or 404; the search box's spinner covers the wait |
 | 2026-12-16 | Flags from `country-flag-icons`, rendered on the server and passed to client components | Works for any configured country without shipping the whole flag set to the browser |
-| 2026-12-16 | Provider cards link to TMDB's per-country watch page until Phase 4 | It's the plan's guaranteed fallback link (`link_type: tmdb`) |
+| 2026-12-16 | Provider cards link to TMDB's per-country watch page until Phase 4 | It's the plan's guaranteed fallback link (`link_type: tmdb`) (superseded in Phase 4) |
 | 2026-12-16 | `next/image` with `unoptimized` for TMDB images | TMDB's CDN already serves the requested sizes; re-encoding only adds server load |
 | 2026-12-16 | Expected API errors render in the page (by code), not via thrown errors | Next hides thrown error details in production, so the error boundary can't tell which message to show |
 | 2026-12-16 | Basic poster-palette ambient light added now (near-black/near-white skipped) | Cheap with the palette already in the API; Phase 6 adds transitions and a contrast guard |
 | 2026-12-16 | `apps/web/AGENTS.md` (written by `next dev`) is committed | Next regenerates it on every dev run; committing keeps the tree clean |
+| 2026-12-16 | Phase 4 changed from "links layer" to "Israeli catalog": we sync open catalogs of Israeli services ourselves | Owner's priority is Israeli coverage (yes/HOT/FreeTV...); TMDB has none of them and no service offers a public API |
+| 2026-12-16 | No links to TMDB or JustWatch pages; link only to the service's own page for the title | Owner: sending users to a site that does the same job is odd; no link beats that |
+| 2026-12-16 | Dropped `LinkResolver`, `provider_links.yaml` and `/go/{token}` from the plan | Search-URL templates and TMDB pages were the only link sources for TMDB offers; click tracking can return with analytics |
+| 2026-12-16 | Sources: public endpoints only, robots.txt respected, no headless browsers or logins | Stay within each site's stated rules; Kan and Reshet 13 block non-browser clients, so they wait |
+| 2026-12-16 | Disney+ excluded | Its robots.txt disallows all crawlers except named search/social bots |
+| 2026-12-16 | Matcher prefers "unmatched" over a guess (threshold 0.86 + margin 0.06) | A wrong service on a title page misleads; a missing one only under-reports |
+| 2026-12-16 | A sync returning under half of the previous catalog changes nothing and is logged as failed | A broken or changed source shouldn't wipe the catalog |
+| 2026-12-16 | No logos for catalog services (monogram instead) | We don't copy services' artwork; can add licensed logos later |
+| 2026-12-16 | `tzdata` added to the API | Windows and slim Docker images have no time-zone database; Lev's dates are Asia/Jerusalem |
+| 2026-12-16 | Catalog reads hit Postgres per title request (no Redis layer) | One indexed lookup; keeps catalog changes visible immediately |
 
 ## Next steps
 
-1. **Up next — Phase 4 (links layer):** `LinkResolver` chain, `provider_links.yaml` (IL/US/GB providers), `GET /go/{token}` redirect with click logging; add a per-offer `link`/`link_type` to the API's `Offer`, regenerate types (`export_openapi.py`, `pnpm gen:api`), and point `ProviderCard` at it.
-2. Later polish (Phase 6), seen in live data: GB lists channel variants as separate streams ("Netflix Standard with Ads", "HBO Max Amazon Channel"), which could be collapsed; English copy says "in United Kingdom" (TMDB names have no article) — consider rephrasing; only send each page's message namespaces to the client.
-3. Testing gap: PLAN's Playwright end-to-end suite (en + he, mobile + desktop) isn't set up yet; the flow was verified by hand. Add it before Phase 7.
-4. Phase 7 (deploy): the visitor IP is only trustworthy behind a platform that overwrites `X-Forwarded-For` (Vercel, Cloudflare). If Next is ever exposed directly, clients can choose their rate-limit bucket. Keep `FORWARDED_ALLOW_IPS` limited to the web tier in production.
+1. **Up next — "My services":** let visitors mark the services they have (stored locally, no account) and highlight/sort those first; the catalog's `key`s are the stable ids to store.
+2. **More Israeli sources:** Cinematheque VOD (open HTML, prices from its store); then partial sources for Sting+/yes, Cellcom's public showcase (label `partial`); HOT/Partner need manual curation, user reports or a partnership. Kan/Reshet 13 block non-browser clients: ask them or skip.
+3. **Run syncs daily:** e.g. a scheduled `docker compose run --rm api python -m app.catalog sync all` (cron/Task Scheduler locally; a scheduled job in Phase 7).
+4. **Matcher review:** no-year titles with common phrases can mis-match (spot check: ~2 of 25 non-exact matches doubtful, e.g. a generic film title matched to an unrelated 2025 film). Add a small manual-override list (`match_status = manual`) and a CLI to list low-margin matches for review.
+5. Later polish (Phase 6), seen in live data: GB lists channel variants as separate streams ("Netflix Standard with Ads", "HBO Max Amazon Channel"), which could be collapsed; English copy says "in United Kingdom" (TMDB names have no article) — consider rephrasing; only send each page's message namespaces to the client.
+6. Testing gap: PLAN's Playwright end-to-end suite (en + he, mobile + desktop) isn't set up yet; flows are verified by hand. Add it before Phase 7.
+7. Phase 7 (deploy): the visitor IP is only trustworthy behind a platform that overwrites `X-Forwarded-For` (Vercel, Cloudflare). If Next is ever exposed directly, clients can choose their rate-limit bucket. Keep `FORWARDED_ALLOW_IPS` limited to the web tier in production. TMDB's commercial license is needed before any revenue.

@@ -116,11 +116,6 @@ export interface components {
             has_offers: boolean;
             offers: components["schemas"]["OfferGroups"];
             /**
-             * Watch Page Url
-             * @description TMDB watch page for this country
-             */
-            watch_page_url?: string | null;
-            /**
              * Available In
              * @description Other enabled countries where the title has at least one offer
              */
@@ -195,14 +190,40 @@ export interface components {
         };
         /** Offer */
         Offer: {
-            /** Provider Id */
-            provider_id: number;
+            /**
+             * Key
+             * @description Stable id: 'tmdb:<provider_id>' or 'catalog:<source>'
+             */
+            key: string;
+            /**
+             * Source
+             * @description tmdb: JustWatch data via TMDB; catalog: our own sync of the service
+             * @enum {string}
+             */
+            source: "tmdb" | "catalog";
+            /**
+             * Provider Id
+             * @description TMDB provider id (tmdb offers only)
+             */
+            provider_id?: number | null;
             /** Name */
             name: string;
             /** Logo Url */
             logo_url?: string | null;
             /** Display Priority */
             display_priority: number;
+            /**
+             * Url
+             * @description The title on the service itself, when known
+             */
+            url?: string | null;
+            price?: components["schemas"]["Price"] | null;
+            /**
+             * Partial
+             * @description The service's catalog is only partly known
+             * @default false
+             */
+            partial: boolean;
         };
         /** OfferGroups */
         OfferGroups: {
@@ -220,6 +241,16 @@ export interface components {
              * @description Free, including ad-supported
              */
             free?: components["schemas"]["Offer"][];
+        };
+        /** Price */
+        Price: {
+            /**
+             * Amount Minor
+             * @description In the currency's minor unit (agorot, cents)
+             */
+            amount_minor: number;
+            /** Currency */
+            currency: string;
         };
         /** SearchItem */
         SearchItem: {

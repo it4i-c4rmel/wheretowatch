@@ -3,6 +3,7 @@
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Query, Request
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.clients.tmdb import TmdbClient
 from app.core.cache import Cache
@@ -16,6 +17,11 @@ def get_tmdb(request: Request) -> TmdbClient:
 
 def get_cache(request: Request) -> Cache:
     return request.app.state.cache
+
+
+def get_sessions(request: Request) -> async_sessionmaker | None:
+    """Catalog database sessions, or None when no database is configured."""
+    return getattr(request.app.state, "sessions", None)
 
 
 def get_locale(
@@ -39,6 +45,7 @@ def get_country(
 
 TmdbDep = Annotated[TmdbClient, Depends(get_tmdb)]
 CacheDep = Annotated[Cache, Depends(get_cache)]
+SessionsDep = Annotated[async_sessionmaker | None, Depends(get_sessions)]
 RegistryDep = Annotated[CountryRegistry, Depends(get_country_registry)]
 LocaleDep = Annotated[str, Depends(get_locale)]
 CountryDep = Annotated[str, Depends(get_country)]

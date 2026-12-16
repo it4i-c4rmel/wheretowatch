@@ -33,7 +33,10 @@ def test_us_offers_are_grouped_and_sorted(client: TestClient, inception: FakeTmd
     assert [o["name"] for o in offers["buy"]] == ["Apple TV"]
     assert [o["name"] for o in offers["free"]] == ["Tubi TV", "Pluto TV"]  # ads merged, no dupes
     assert availability["has_offers"] is True
-    assert availability["watch_page_url"].endswith("locale=US")
+    assert offers["stream"][0]["key"] == "tmdb:8"
+    assert offers["stream"][0]["source"] == "tmdb"
+    assert offers["stream"][0]["url"] is None  # no links to TMDB's watch page
+    assert "watch_page_url" not in availability
     assert availability["available_in"] == ["GB"]  # DE has offers but isn't enabled
     assert "JustWatch" in body["attribution"]
 
@@ -47,7 +50,6 @@ def test_country_without_offers(client: TestClient, inception: FakeTmdb) -> None
     assert availability["country"] == "IL"
     assert availability["has_offers"] is False
     assert availability["offers"] == {"stream": [], "rent": [], "buy": [], "free": []}
-    assert availability["watch_page_url"] is None
     assert availability["available_in"] == ["US", "GB"]
 
 
