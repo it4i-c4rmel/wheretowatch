@@ -35,7 +35,7 @@ WhereToWatch is a mobile-first web app. A user searches a movie or show, picks a
      | FreeTV (`freetv`) | stream | Public JSON API of its web app | ✅ ~6,000 titles, ~1,500 matched (the rest are mostly clips/episodes) |
      | Lev VOD (`lev_vod`) | rent, with price | Ticketing system's JSON API | ✅ ~370 films, ~310 matched, ₪19.90 |
      | Disney+ (`disney_plus`) | stream, **estimated** | Inferred from TMDB only: Disney-owned titles that TMDB lists on Disney+ in all of GB, DE, FR, ES, PL | ✅ ~850 titles; accuracy check pending (`docs/disney-plus-israel-checklist.md`) |
-     | Cinematheque VOD | rent | Public HTML pages (found open in Phase 4 research; re-check robots.txt) | **Planned** (next) |
+     | Cinematheque VOD (`cinematheque_vod`) | rent, with price (free when priced ₪0) | Public `/vod/` page (HTML, standard-library parser) + the ticketing system's public price JSON per film | ✅ ~93 films, ~76 matched, mostly ₪19.90 |
      | yes / Sting+, Cellcom (public showcases) | stream, **partial** | To research | **Planned** |
      | HOT, Partner | — | Behind logins: manual curation, user reports or a partnership | Open question |
      | Kan, Reshet 13 | — | Block non-browser clients; we won't get around it | Ask them, or skip |
@@ -110,7 +110,7 @@ apps/api/
   app/core/               config, countries, i18n, cache, deps, errors, rate_limit
   app/clients/            tmdb.py (only TMDB caller), polite_http.py (catalog syncs)
   app/services/           search, titles (TMDB + catalog merge), countries (+ geo), providers (/v1/services), palette
-  app/catalog/            base, runner, matcher, repository, scheduler, __main__ (CLI), sources/{freetv,lev,disney_plus}
+  app/catalog/            base, runner, matcher, repository, scheduler, __main__ (CLI), sources/{freetv,lev,cinematheque,disney_plus}
   app/db/                 models (catalog_sources, catalog_items, sync_runs), session
   app/schemas/api.py      public API contract
   app/routers/            health, v1
@@ -194,7 +194,7 @@ Touch targets ≥ 44 px, safe-area insets, `inputmode="search"`. **Planned (Phas
 | **4. Israeli catalog** ✅ | Catalog tables + Alembic, source plugins, sync runner, TMDB matcher, merged offers, platform-only links; FreeTV, Lev VOD, Disney+ estimate | Israeli services appear on title pages with links/prices |
 | **4b. My services** ✅ | `/v1/services`, picker, device cookie, title pages lead with the visitor's services | Tick once, every title page leads with them |
 | **4c. Nightly sync** ✅ | `catalog-sync` service, catch-up, `status` health check | Catalogs refresh without manual runs |
-| **4d. More Israeli sources** | Cinematheque VOD; partial sources (Sting+/yes, Cellcom showcase); matcher overrides + review CLI; Disney+ estimate tuned from the checklist | More Israeli titles, fewer wrong matches |
+| **4d. More Israeli sources** | Cinematheque VOD ✅; partial sources (Sting+/yes, Cellcom showcase); matcher overrides + review CLI; Disney+ estimate tuned from the checklist | More Israeli titles, fewer wrong matches |
 | **5. Analytics** | Event tables, batched writer, beacon events, rollups, `/v1/stats/trending` | Events land; trending returns expected titles |
 | **6. Polish** | Motion, transitions, PWA, OG images, a11y audit, Playwright E2E, Lighthouse ≥ 90 | Design QA on iOS Safari, Android Chrome, desktop |
 | **7. Launch** | Deploy (incl. catalog-sync), Sentry, uptime, consent banner, TMDB commercial-license / JustWatch compliance review, production XFF trust | Public URL live |
@@ -205,4 +205,4 @@ Touch targets ≥ 44 px, safe-area insets, `inputmode="search"`. **Planned (Phas
 - **API:** `uv run ruff check . ; uv run ruff format --check . ; uv run pytest` (no network, no real Redis or Postgres: fake TMDB transport, fakeredis, SQLite). Covers search language routing, country validation, offer grouping and merging, catalog sync rules, matcher, source parsers, Disney+ estimate, `/v1/services`, scheduler (fake clock), fail-open paths.
 - **Web:** `pnpm lint ; pnpm typecheck ; pnpm format:check ; pnpm test ; pnpm build` (Vitest helpers + component tests in jsdom). **Planned:** Playwright E2E in `en` + `he`, mobile + desktop, axe scan.
 - **Contract:** after API schema changes, `uv run python scripts/export_openapi.py` then `pnpm gen:api`; CI fails on stale files.
-- **Manual:** `docker compose up --build`; search "Inception" and "הסנדק" in IL/US/GB; a FreeTV title (e.g. *Tatami*, movie/1084066) and a Lev title (*The King's Speech*, movie/45269) in IL; tick services in My services; `docker compose exec catalog-sync python -m app.catalog status`.
+- **Manual:** `docker compose up --build`; search "Inception" and "הסנדק" in IL/US/GB; a FreeTV + Cinematheque title (*Tatami*, movie/1084066), a Lev title (*The King's Speech*, movie/45269) and a free Cinematheque film (*Everybody Loves Touda*, movie/1246211) in IL; tick services in My services; `docker compose exec catalog-sync python -m app.catalog status`.

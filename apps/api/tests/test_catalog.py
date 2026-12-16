@@ -24,13 +24,13 @@ from app.catalog.base import (
     SyncContext,
 )
 from app.catalog.runner import match_pending, sync_source
-from app.catalog.sources import disney_plus, freetv, lev
+from app.catalog.sources import cinematheque, disney_plus, freetv, lev
 from app.clients.tmdb import TmdbClient
 from app.core.config import Settings
 from app.db.models import Base, CatalogItem, CatalogSource
 from app.db.session import make_sessionmaker
 from app.main import create_app
-from tests.conftest import FakeTmdb
+from tests.conftest import FIXTURES, FakeTmdb
 
 NOW = datetime(2026, 12, 16, 12, 0, tzinfo=UTC)
 INFO = SourceInfo("demo", "Demo", "Demo", "IL", "https://demo.example/")
@@ -274,6 +274,89 @@ def test_lev_keeps_vod_titles_on_offer_now() -> None:
         "rent",
     )
     assert e.url == "https://ticket.lev.co.il/feature/10"  # fmt: skip
+
+
+def test_cinematheque_reads_rentable_vod_cards_once_each() -> None:
+    html = (FIXTURES / "cinematheque_vod.html").read_text(encoding="utf-8")
+    cards = cinematheque.parse_catalog(html)
+    titles = [(c["title_he"], c["year"]) for c in cards]
+    assert titles == [
+        ("נינו", 2025),  # listed twice: once
+        ("ג'ון וג'ון", 2025),  # entities decoded, marketing tail dropped
+        ("המעורר רומן מכתבים בין סב לנכדו", 2024),  # heading cut: the slug is whole
+        ("עשרה חודשים", 2023),  # cut, the slug is the main title
+        ("לונאנה: יש יאק בכיתה", None),  # cut only in the marker; no year on the card
+        ("במשפחות הכי טובות", 2024),  # year in the slug is not part of the title
+    ]  # no screening (slug without "vod"), no retired film (no order link), no banner
+    nino = cards[0]
+    assert nino["external_id"] == "נינו-vod"
+    assert nino["url"] == "https://www.cinema.co.il/event/%d7%a0%d7%99%d7%a0%d7%95-vod/"
+    assert nino["order_url"] == "https://cintlv.pres.global/order/132926"
+    assert (nino["country"], nino["runtime"]) == ("צרפת", 97)
+
+
+def test_cinematheque_title_when_heading_and_slug_disagree() -> None:
+    # Cut mid-word and the slug words differ: drop the broken word, keep the rest.
+    lecture = cinematheque.title_from("הרצאת מבוא על פדריקו פלינ", ["הרצאת", "מבוא", "על", "פליני"])
+    assert lecture == "הרצאת מבוא על פדריקו"
+    # A full "| VOD" marker means the heading is whole, whatever the slug says.
+    assert cinematheque.title_from("חלומות | VOD", ["חלומות", "נור"]) == "חלומות"
+
+
+def test_cinematheque_metadata_line() -> None:
+    assert cinematheque.parse_meta("ישראל/צרפת / 2025 / אורך:149") == (2025, "ישראל/צרפת", 149)
+    assert cinematheque.parse_meta("ישראל/קנדה / 2025") == (2025, "ישראל/קנדה", None)
+    assert cinematheque.parse_meta("/ אורך:96") == (None, None, 96)
+    assert cinematheque.parse_meta("") == (None, None, None)
+
+
+def test_cinematheque_rejects_a_page_without_cards() -> None:
+    with pytest.raises(CatalogSourceError):
+        cinematheque.parse_catalog("<html><body><p>Maintenance</p></body></html>")
+    screening_only = (
+        '<div class="slid"><h3><a href="https://www.cinema.co.il/event/x/">x</a></h3>'
+        '<a href="https://cintlv.pres.global/order/1">order</a></div>'
+    )
+    with pytest.raises(CatalogSourceError):
+        cinematheque.parse_catalog(screening_only)
+
+
+class FakeCinemathequeHttp:
+    def __init__(self, prices: dict[str, Any]) -> None:
+        self.prices = prices
+        self.price_requests: list[str] = []
+
+    async def get(self, url: str, params: dict[str, Any] | None = None) -> httpx2.Response:
+        assert url == cinematheque.CATALOG_URL
+        html = (FIXTURES / "cinematheque_vod.html").read_text(encoding="utf-8")
+        return httpx2.Response(200, text=html)
+
+    async def get_json(self, url: str, params: dict[str, Any] | None = None) -> Any:
+        order_id = url.rsplit("/", 1)[-1]
+        self.price_requests.append(order_id)
+        price = self.prices.get(order_id)
+        if price is None:
+            raise httpx2.HTTPError("not found")
+        return {"presentation": {"priceLevels": [{"minPrice": price}, {"minPrice": None}]}}
+
+
+@pytest.mark.anyio
+async def test_cinematheque_prices_free_films_and_known_prices() -> None:
+    http = FakeCinemathequeHttp({"132926": 19.9, "132718": 0, "130001": 24.9})
+    known = {"עשרה-חודשים-vod": KnownItem(year=2023, price_minor=1990)}
+    entries = await cinematheque.CinemathequeVod().fetch(SyncContext(http=http, known=known))
+    by_id = {e.external_id: e for e in entries}
+
+    nino = by_id["נינו-vod"]
+    assert (nino.offer_type, nino.price_minor, nino.currency) == ("rent", 1990, "ILS")
+    assert nino.media_type == "movie" and nino.url.startswith("https://www.cinema.co.il/event/")
+    free = by_id["גון-וגון-vod"]  # priced at zero: given away, not a rental
+    assert (free.offer_type, free.price_minor, free.currency) == ("free", None, None)
+    assert by_id["המעורר-רומן-מכתבים-בין-סב-לנכדו-vod"].price_minor == 2490
+    unpriced = by_id["במשפחות-הכי-טובות-2024-vod"]  # the API failed: still a rental
+    assert (unpriced.offer_type, unpriced.price_minor) == ("rent", None)
+    assert by_id["עשרה-חודשים-vod"].price_minor == 1990  # known: not asked again
+    assert "130002" not in http.price_requests
 
 
 # --- title API merge ------------------------------------------------------------

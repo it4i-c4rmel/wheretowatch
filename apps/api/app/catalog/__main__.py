@@ -85,6 +85,7 @@ async def print_status(sessions: async_sessionmaker) -> bool:
         runs = await repository.last_runs(session)
         success = await repository.last_success(session, list(SOURCES))
         counts = {row["source"]: row for row in await repository.status_summary(session)}
+    width = max(map(len, SOURCES))
     for key in SOURCES:
         run, ok_at = runs.get(key), success.get(key)
         stale = ok_at is None or now - ok_at > STALE_AFTER
@@ -98,7 +99,7 @@ async def print_status(sessions: async_sessionmaker) -> bool:
             + ("ok" if run.ok else "running" if run.ok is None else "FAILED")
         )
         flags = (" STALE" if stale else "") + (f"  error: {run.error}" if failed else "")
-        print(f"{key:<12} last run: {last:<28} items: {items}{flags}")
+        print(f"{key:<{width}} last run: {last:<28} items: {items}{flags}")
     return healthy
 
 

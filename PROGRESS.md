@@ -4,21 +4,22 @@ Read with `PLAN.md` (architecture). Update after every milestone: tick tasks, lo
 
 ## Current status
 
-- **Phase:** 4c — Nightly catalog sync ✅. Next: **4d — Cinematheque VOD source** (see Next steps 1).
-- **Last updated:** 2026-12-16 (last commit before this: `7e4c55f`)
+- **Phase:** 4d — More Israeli sources, in progress: Cinematheque VOD ✅. Next: **matcher review** (see Next steps 1).
+- **Last updated:** 2026-12-16 (last commit before this: `9660a0a`)
 - **Waiting on the owner:** Disney+ checklist results (`docs/disney-plus-israel-checklist.md`).
 - **Blockers:** none. TMDB token is in `.env` (personal, non-commercial developer key; never print or commit it).
 - **New session?** Paste `docs/next-session-prompt.md` (keep it current when the workflow changes).
-- **Tests:** API 115 · web 74, all green; lint, typecheck, format and build clean.
+- **Tests:** API 120 · web 74, all green; lint, typecheck, format and build clean.
 
 ### Live data (local Docker Postgres, 2026-12-16)
 | Source | Active items | Matched | Unmatched |
 |---|---|---|---|
 | `freetv` | 6,043 | 1,476 | 4,567 (mostly clips, news and episodes, not TMDB titles) |
 | `lev_vod` | 368 | 309 | 59 |
+| `cinematheque_vod` | 93 | 76 | 17 (lectures, very local titles, ambiguous one-word titles such as "אהבה" / "חלומות") |
 | `disney_plus` (estimate) | 851 | 851 | — |
 
-Good titles for manual checks: *Tatami* `movie/1084066` (FreeTV in IL, no TMDB IL offers), *The King's Speech* `movie/45269` (Apple TV + Lev VOD ₪19.90), *Turning Red* (Disney+ "likely" card), Shtisel in GB (empty state).
+Good titles for manual checks: *Tatami* `movie/1084066` (FreeTV + Cinematheque ₪19.90 in IL, no TMDB IL offers), *The King's Speech* `movie/45269` (Apple TV + Lev VOD ₪19.90), *Everybody Loves Touda* `movie/1246211` (Cinematheque, Free: priced ₪0 as a pre-premiere), *Turning Red* (Disney+ "likely" card), Shtisel in GB (empty state).
 
 ## Roadmap
 
@@ -31,7 +32,7 @@ Good titles for manual checks: *Tatami* `movie/1084066` (FreeTV in IL, no TMDB I
 | 4. Israeli catalog (replaces "Links layer") | ✅ Done (2026-12-16): FreeTV, Lev VOD, Disney+ estimate |
 | 4b. My services | ✅ Done (2026-12-16) |
 | 4c. Nightly catalog sync | ✅ Done (2026-12-16) |
-| 4d. More Israeli sources + matcher review | ⏳ Next |
+| 4d. More Israeli sources + matcher review | 🔄 In progress: Cinematheque VOD ✅ |
 | 5. Analytics | ⏳ |
 | 6. Polish | ⏳ |
 | 7. Launch | ⏳ |
@@ -124,6 +125,16 @@ Why: TMDB/JustWatch lists 35 providers for Israel but none of the local services
 - [x] Tests: API 115 (6 new: time parsing, next run incl. the March DST change, staleness, catch-up + nightly + Saturday retry with a fake clock, crash resilience); mutation-checked
 - [x] Verified in Docker: the service starts, sees fresh data and schedules 04:30 without a needless run; a Lev sync inside the container took 15 s (first run: 19 min), `status` exits 0
 
+## Phase 4d — More Israeli sources (in progress)
+
+- [x] **Cinematheque VOD** (`cinematheque_vod`, rent): robots.txt on cinema.co.il disallows only `/wp-admin`; the ticketing host has none (404). One request for `/vod/` (every film on offer as a card), parsed with the standard library's `html.parser`; VOD cards told apart from cinema screenings by the `-vod` page slug; cards without an order link (retired films) skipped; cut headings rebuilt from the slug. Price from the ticketing system's public JSON (same system as Lev), one request per film, only for films without a stored price. ₪0 → a **free** offer (the lecture's page says "ללא תשלום"). Linked to the film's page on cinema.co.il, not the checkout. Research credit: Eifo
+- [x] Real sync (via the scheduler's catch-up): 93 films, 76 matched (82%); all 76 checked by hand against TMDB, all correct; the 17 unmatched are lectures, very local titles, and exact-title ties
+- [x] `status` output: the source column fits the longest key
+- [x] Tests: API 120 (5 new: card parsing from a trimmed real page, cut titles, metadata line, a page without cards, prices/free/known prices with a fake client); mutation-checked
+- [x] Verified in Docker + browser: *Tatami* (he, 375 px) shows a new Rent tab with "סינמטק VOD · החל מ-‏19.90 ₪" linking to its cinema.co.il page; *Everybody Loves Touda* (en, desktop) shows Cinematheque under Free with no price; Cinematheque leads the IL My services list; no console errors
+- [ ] Matcher review (Next steps 1)
+- [ ] Partial sources for Sting+/yes, Cellcom (Next steps 3)
+
 ## Decisions
 
 | Date | Decision | Why |
@@ -176,16 +187,19 @@ Why: TMDB/JustWatch lists 35 providers for Israel but none of the local services
 | 2026-12-16 | `tzdata` added to the API | Windows and slim Docker images have no time-zone database; Lev's dates are Asia/Jerusalem |
 | 2026-12-16 | Catalog reads hit Postgres per title request (no Redis layer) | One indexed lookup; keeps catalog changes visible immediately |
 | 2026-12-16 | PLAN.md rewritten to describe the system as built (planned parts marked **Planned**) | Earlier sections still described the dropped links layer; a fresh session must not rebuild it |
+| 2026-12-16 | Cinematheque parsed with the standard library (`html.parser`), no parser dependency | One page with a simple, stable card shape; Eifo used selectolax, but a dependency wasn't needed |
+| 2026-12-16 | Cinematheque cards link to the film's page on cinema.co.il, not the ticketing checkout | Visitors see the synopsis and trailer first; the page has the same order button |
+| 2026-12-16 | A Cinematheque film priced ₪0 is a "free" offer; a price we couldn't read stays "rent" without a price | ₪0 is what the checkout charges (one page confirms "free of charge"); not knowing a price isn't the same as free |
+| 2026-12-16 | No English titles for Cinematheque (would need one more request per film) | Hebrew title + year already matched 82%, all correct; the misses are ties that an English title wouldn't settle |
 
 ## Next steps
 
 In order. Each is one milestone: build, test, verify in Docker + browser, update this file, commit.
 
-1. **Cinematheque VOD source** (`app/catalog/sources/cinematheque.py`, key e.g. `cinematheque_vod`, offer type `rent`). Phase 4 research found its VOD catalog as open HTML; find the catalog pages (the Eifo project may point to them), check `robots.txt` first and fetch only through `PoliteHttp`, then parse titles, years and the title's page URL (prices if the page shows them). Parse with the standard library (`html.parser`) unless a parser dependency is clearly needed. Add parser tests with a small saved HTML fixture, register it in `SOURCES`, sync for real, check matches by hand, verify on a title page. Credit Eifo if its research is used.
-2. **Matcher review:** no-year titles with common phrases can mis-match (spot check: ~2 of 25 non-exact matches doubtful, e.g. "משחק מסוכן" → *Relay*, "לא מושלמת" → *Strife*). Add a manual override (`match_status = manual`, never touched by the matcher) and CLI commands: list doubtful matches (no year, low margin, low score) and set / clear an item's TMDB id or mark it "not a title".
-3. **Disney+ estimate (waiting on the owner):** when `docs/disney-plus-israel-checklist.md` comes back filled in: Part A mostly yes → keep; Part B mostly yes → loosen (e.g. 4 of 5 countries); Part A many no's (e.g. Sony's Marvel films) → tighten the company list or drop the estimate. Record the result and decision here.
-4. **More Israeli sources:** partial sources for Sting+/yes and Cellcom's public showcase (label `partial`) — research robots.txt and public endpoints first. HOT/Partner are behind logins: manual curation, user reports or a partnership. Kan/Reshet 13 block non-browser clients: ask them, or skip.
-5. **Later product options:** flag titles on the visitor's services in search results (needs a light batch availability endpoint); group TMDB channel variants ("Netflix Standard with Ads", "… Amazon Channel") under their parent service in the picker and on cards.
-6. **Phase 5 analytics** as in PLAN §3 (no "My services" collection without a new decision).
-7. **Phase 6 polish:** motion and transitions, PWA, OG images, a11y audit, Lighthouse; English copy says "in United Kingdom" (TMDB names have no article) — rephrase; send each page only its message namespaces. **Playwright E2E** (en + he, mobile + desktop) isn't set up yet; flows are verified by hand. Add it before Phase 7.
-8. **Phase 7 (deploy):** the visitor IP is only trustworthy behind a platform that overwrites `X-Forwarded-For` (Vercel, Cloudflare); keep `FORWARDED_ALLOW_IPS` limited to the web tier. Deploy `catalog-sync` next to the API. TMDB's commercial license is needed before any revenue.
+1. **Matcher review:** no-year titles with common phrases can mis-match (spot check: ~2 of 25 non-exact matches doubtful, e.g. "משחק מסוכן" → *Relay*, "לא מושלמת" → *Strife*). Add a manual override (`match_status = manual`, never touched by the matcher) and CLI commands: list doubtful matches (no year, low margin, low score) and set / clear an item's TMDB id or mark it "not a title". Also list unmatched exact-title ties so they can be set by hand (e.g. Cinematheque's "אהבה", "חלומות", "מין אנושי (סקס)" 2024: Haugerud's *Love* / *Dreams* / *Sex*; "הרועה", "התיקון"); the item's country of origin (stored in Cinematheque's `extra.country`) could break such ties automatically.
+2. **Disney+ estimate (waiting on the owner):** when `docs/disney-plus-israel-checklist.md` comes back filled in: Part A mostly yes → keep; Part B mostly yes → loosen (e.g. 4 of 5 countries); Part A many no's (e.g. Sony's Marvel films) → tighten the company list or drop the estimate. Record the result and decision here.
+3. **More Israeli sources:** partial sources for Sting+/yes and Cellcom's public showcase (label `partial`) — research robots.txt and public endpoints first. HOT/Partner are behind logins: manual curation, user reports or a partnership. Kan/Reshet 13 block non-browser clients: ask them, or skip.
+4. **Later product options:** flag titles on the visitor's services in search results (needs a light batch availability endpoint); group TMDB channel variants ("Netflix Standard with Ads", "… Amazon Channel") under their parent service in the picker and on cards.
+5. **Phase 5 analytics** as in PLAN §3 (no "My services" collection without a new decision).
+6. **Phase 6 polish:** motion and transitions, PWA, OG images, a11y audit, Lighthouse; English copy says "in United Kingdom" (TMDB names have no article) — rephrase; send each page only its message namespaces. **Playwright E2E** (en + he, mobile + desktop) isn't set up yet; flows are verified by hand. Add it before Phase 7.
+7. **Phase 7 (deploy):** the visitor IP is only trustworthy behind a platform that overwrites `X-Forwarded-For` (Vercel, Cloudflare); keep `FORWARDED_ALLOW_IPS` limited to the web tier. Deploy `catalog-sync` next to the API. TMDB's commercial license is needed before any revenue.
