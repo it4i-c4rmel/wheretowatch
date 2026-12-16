@@ -83,6 +83,14 @@ class TmdbClient:
         """Availability for every country in one call (data from JustWatch)."""
         return await self._get(f"{media_type}/{tmdb_id}/watch/providers", {})
 
+    async def provider_list(
+        self, media_type: MediaType, region: str, language: str
+    ) -> dict[str, Any]:
+        """Every watch provider TMDB knows in `region`, with per-country display order."""
+        return await self._get(
+            f"watch/providers/{media_type}", {"watch_region": region, "language": language}
+        )
+
     async def watch_regions(self, language: str) -> dict[str, Any]:
         """Countries TMDB has availability data for, with names in `language`."""
         return await self._get("watch/providers/regions", {"language": language})

@@ -84,6 +84,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Services
+         * @description Streaming services in `country` that a visitor can mark as theirs.
+         */
+        get: operations["services_v1_services_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/geo": {
         parameters: {
             query?: never;
@@ -299,6 +319,43 @@ export interface components {
             total_pages: number;
             /** Results */
             results: components["schemas"]["SearchItem"][];
+        };
+        /** ServiceOut */
+        ServiceOut: {
+            /**
+             * Key
+             * @description Same key as `Offer.key`: 'tmdb:<id>' or 'catalog:<source>'
+             */
+            key: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "tmdb" | "catalog";
+            /** Name */
+            name: string;
+            /** Logo Url */
+            logo_url?: string | null;
+            /**
+             * Partial
+             * @default false
+             */
+            partial: boolean;
+            /**
+             * Estimated
+             * @default false
+             */
+            estimated: boolean;
+        };
+        /** ServicesResponse */
+        ServicesResponse: {
+            /** Country */
+            country: string;
+            /**
+             * Services
+             * @description Our own catalog's services first, then TMDB's in its display order
+             */
+            services: components["schemas"]["ServiceOut"][];
         };
         /** TitleResponse */
         TitleResponse: {
@@ -538,6 +595,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    services_v1_services_get: {
+        parameters: {
+            query: {
+                /** @description UI locale: en, he */
+                lang?: string;
+                /** @description ISO 3166-1 alpha-2 */
+                country: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServicesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Data provider unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

@@ -51,5 +51,6 @@ export type OfferGroups = Schemas["OfferGroups"];
 export type Country = Schemas["CountryOut"];
 export type CountriesResponse = Schemas["CountriesResponse"];
 export type GeoResponse = Schemas["GeoResponse"];
+export type Service = Schemas["ServiceOut"];
 export type ApiError = Schemas["ErrorResponse"];
 export type MediaType = SearchItem["media_type"];

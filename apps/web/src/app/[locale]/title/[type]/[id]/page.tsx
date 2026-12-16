@@ -7,6 +7,7 @@ import type { CSSProperties } from "react";
 import { ErrorState } from "@/components/ErrorState";
 import { Flag, withFlags } from "@/components/Flag";
 import { FlagFrame } from "@/components/FlagFrame";
+import { MyServicesPicker } from "@/components/MyServicesPicker";
 import { OfferTabs } from "@/components/OfferTabs";
 import { SearchCombobox } from "@/components/SearchCombobox";
 import { TitleCountryPicker } from "@/components/TitleCountryPicker";
@@ -171,10 +172,12 @@ export default async function TitlePage({ params, searchParams }: Props) {
               {t("whereToWatch")}
             </h2>
             <TitleCountryPicker options={options} value={ctx.country} detected={ctx.detected} />
+            <MyServicesPicker country={ctx.country} />
           </div>
 
           {title.availability.has_offers ? (
             <OfferTabs
+              key={ctx.country}
               offers={title.availability.offers}
               kinds={nonEmptyKinds(title.availability.offers)}
             />

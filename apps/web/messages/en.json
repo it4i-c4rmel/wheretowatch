@@ -63,6 +63,28 @@
     "nowhere": "We couldn't find it on any service in the countries we cover yet.",
     "attribution": "Availability data from <justwatch>JustWatch</justwatch> via <tmdb>TMDB</tmdb>, plus the catalogs of Israeli services (FreeTV, Lev), updated daily."
   },
+  "MyServices": {
+    "button": "My services",
+    "buttonCount": "My services ({count})",
+    "dialogTitle": "Your services",
+    "hint": "Pick the services you have, and we'll show them first. Saved on this device only.",
+    "filter": "Filter services",
+    "showAll": "Show all {count}",
+    "loading": "Loading services…",
+    "error": "We couldn't load the services.",
+    "retry": "Try again",
+    "close": "Close",
+    "done": "Done",
+    "none": "No services match.",
+    "estimated": "Estimated catalog",
+    "partial": "Partial catalog",
+    "yours": "Yours",
+    "add": "Add {name} to my services",
+    "remove": "Remove {name} from my services",
+    "onYours": "On your services: {names}",
+    "notOnYours": "Not on your services here.",
+    "pickHint": "Mark the services you have to see them first."
+  },
   "Errors": {
     "title": "Something went wrong",
     "generic": "Please try again in a moment.",

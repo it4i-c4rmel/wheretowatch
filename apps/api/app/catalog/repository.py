@@ -139,6 +139,16 @@ async def items_to_match(
     return list(await session.scalars(query))
 
 
+async def sources_for_country(session: AsyncSession, country: str) -> list[CatalogSource]:
+    return list(
+        await session.scalars(
+            select(CatalogSource)
+            .where(CatalogSource.country == country)
+            .order_by(CatalogSource.estimated, CatalogSource.key)
+        )
+    )
+
+
 async def offers_for_title(
     session: AsyncSession, media_type: str, tmdb_id: int, country: str
 ) -> list[tuple[CatalogItem, CatalogSource]]:

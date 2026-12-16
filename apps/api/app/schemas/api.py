@@ -108,6 +108,22 @@ class CountriesResponse(BaseModel):
     countries: list[CountryOut]
 
 
+class ServiceOut(BaseModel):
+    key: str = Field(description="Same key as `Offer.key`: 'tmdb:<id>' or 'catalog:<source>'")
+    source: Literal["tmdb", "catalog"]
+    name: str
+    logo_url: str | None = None
+    partial: bool = False
+    estimated: bool = False
+
+
+class ServicesResponse(BaseModel):
+    country: str
+    services: list[ServiceOut] = Field(
+        description="Our own catalog's services first, then TMDB's in its display order"
+    )
+
+
 class GeoResponse(BaseModel):
     detected: str | None = Field(description="Country from the CDN header, if any")
     country: str = Field(description="Country to preselect (always an enabled country)")

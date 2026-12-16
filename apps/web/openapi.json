@@ -275,6 +275,85 @@
         }
       }
     },
+    "/v1/services": {
+      "get": {
+        "tags": [
+          "countries"
+        ],
+        "summary": "Services",
+        "description": "Streaming services in `country` that a visitor can mark as theirs.",
+        "operationId": "services_v1_services_get",
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "UI locale: en, he",
+              "default": "en",
+              "title": "Lang"
+            },
+            "description": "UI locale: en, he"
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 2,
+              "description": "ISO 3166-1 alpha-2",
+              "title": "Country"
+            },
+            "description": "ISO 3166-1 alpha-2"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServicesResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Data provider unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/geo": {
       "get": {
         "tags": [
@@ -753,6 +832,77 @@
           "results"
         ],
         "title": "SearchResponse"
+      },
+      "ServiceOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "Same key as `Offer.key`: 'tmdb:<id>' or 'catalog:<source>'"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "tmdb",
+              "catalog"
+            ],
+            "title": "Source"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "logo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Url"
+          },
+          "partial": {
+            "type": "boolean",
+            "title": "Partial",
+            "default": false
+          },
+          "estimated": {
+            "type": "boolean",
+            "title": "Estimated",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "source",
+          "name"
+        ],
+        "title": "ServiceOut"
+      },
+      "ServicesResponse": {
+        "properties": {
+          "country": {
+            "type": "string",
+            "title": "Country"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/ServiceOut"
+            },
+            "type": "array",
+            "title": "Services",
+            "description": "Our own catalog's services first, then TMDB's in its display order"
+          }
+        },
+        "type": "object",
+        "required": [
+          "country",
+          "services"
+        ],
+        "title": "ServicesResponse"
       },
       "TitleResponse": {
         "properties": {

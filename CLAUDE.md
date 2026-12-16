@@ -23,6 +23,7 @@ A mobile-first web app. A user searches a movie or TV show, picks a country, and
 - **Analytics writes never block a response** (background tasks). No raw IPs stored; visitors are anonymous IDs.
 - **Pages load data through `src/lib/api/server.ts`** (forwards the visitor's IP and geo headers); the browser calls `/api/*`. Show API errors by their `code` using `Errors.<code>` messages.
 - **Country choice order:** URL `?country=` → `WTW_COUNTRY` cookie → `/v1/geo` → registry default. Title URLs always carry a valid country.
+- **My services** live only in the `WTW_SERVICES` cookie on the visitor's device (offer keys like `tmdb:8`, `catalog:freetv`); they are never sent to the API. The layout reads the cookie and `MyServicesProvider` shares it; `/v1/services?country=` lists what can be picked.
 - **All UI text lives in `messages/*.json`** (no hardcoded strings in components); use `Link`/`useRouter` from `@/i18n/navigation`, not `next/link`.
 - **Frontend layout uses CSS logical properties only** (`ms-`, `pe-`, `start-`, `text-start`, `inset-inline`); never `ml-`, `pl-`, `left-` (`pnpm lint` enforces this). Titles render in `<bdi>`/`dir="auto"`. Flags are SVG, not emoji (Windows doesn't render flag emoji).
 
@@ -55,10 +56,10 @@ apps/web/
   src/proxy.ts             locale redirect (Next 16 "proxy" = middleware)
   src/i18n/                locales.ts (registry), routing, request, navigation (locale-aware Link)
   src/app/[locale]/        pages (home, title/[type]/[id]); layout.tsx renders <html lang dir> and fonts
-  src/components/          UI: SearchCombobox, CountryPicker, OfferTabs, Flag (server-only)...
+  src/components/          UI: SearchCombobox, CountryPicker, OfferTabs, MyServicesPicker/Provider, Flag (server-only)...
   src/lib/api/             schema.ts (generated, don't edit), client.ts (typed openapi-fetch),
                            server.ts (page data: forwards visitor IP/geo, resolves country), search.ts
-  src/lib/                 pure helpers: country, client-ip, title, highlight (unit-tested)
+  src/lib/                 pure helpers: country, my-services, client-ip, title, highlight (unit-tested)
   messages/{en,he}.json    UI strings (ICU); keys must match across locales
   eslint-rules/            logical-property lint rule;  scripts/ CSS logical-property check
   tests/                   Vitest

@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { CountryPicker } from "./CountryPicker";
 import type { CountryOption } from "./Flag";
+import { MyServicesPicker } from "./MyServicesPicker";
 import { SearchCombobox } from "./SearchCombobox";
 
 type Props = { countries: CountryOption[]; initialCountry: string; detected: string | null };
@@ -25,6 +26,7 @@ export function HomeSearch({ countries, initialCountry, detected }: Props) {
           detected={detected}
           onChange={setCountry}
         />
+        <MyServicesPicker country={country} />
       </div>
     </div>
   );

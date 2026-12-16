@@ -4,7 +4,7 @@ Read with `PLAN.md`. Update after every milestone: tick tasks, log decisions, re
 
 ## Current status
 
-- **Phase:** 4 — Israeli catalog ✅ FreeTV, Lev VOD, Disney+ estimate; waiting for the Disney+ checklist results; next is "My services"
+- **Phase:** 4b — My services ✅; still waiting for the Disney+ checklist results; next: more Israeli sources and daily syncs
 - **Last updated:** 2026-12-16
 - **Blockers:** none. TMDB token is in `.env` (personal, non-commercial developer key).
 
@@ -90,6 +90,16 @@ Why: TMDB/JustWatch lists 35 providers for Israel but none of the local services
 - [ ] **Disney+ checklist** (`docs/disney-plus-israel-checklist.md`): 25 estimated titles + 8 controls for the owner to check in the Disney+ app; tune or drop the estimate based on the result
 - [x] Verified with a real sync into Docker Postgres and in the browser: *Tatami* (no IL offers on TMDB) now shows FreeTV linking to its FreeTV page (he, RTL, 375 px); *The King's Speech* in IL shows Apple TV (plain card) and Lev VOD "From ₪19.90" linking to Lev; Inception in US has no links at all; spot check of 25 non-exact matches: ~23 correct (see Next steps)
 
+## Phase 4b — My services ✅
+
+- [x] `GET /v1/services?country=&lang=`: services a visitor can pick, our catalog's first (FreeTV, Lev, Disney+ estimate), then TMDB's in its per-country display order (IL 38, GB 184, US 339 TMDB entries); a catalog service TMDB also lists appears once, as TMDB's; works without Postgres; 422 for unknown countries
+- [x] Saved services: `WTW_SERVICES` cookie (offer keys, validated, max 40, one year), read by the layout and shared by `MyServicesProvider`; never sent to the API
+- [x] `MyServicesPicker` (home page next to the country pill, title page next to "Where to watch"): sheet with checkboxes, the top 24 + the visitor's own, filter box and "Show all"; order fixed while open; loading/error/retry
+- [x] Title pages: open on the first tab that has one of the visitor's services, list theirs first (order fixed at page load, so cards don't jump), "Yours" badge + accent ring, "On your services: …" / "Not on your services here." summary, and an add/remove toggle on every card
+- [x] Fixed mixed-direction names: Latin names in RTL now align with the page (isolation is inline `<bdi>` inside a block)
+- [x] Tests: API 109 (4 new for `/v1/services`); web 74 (9 new: cookie parsing, ordering, tab choice, card toggle, picker list/filter/save/retry); mutation-checked
+- [x] Verified in Docker + browser (he 375 px, en desktop): tick FreeTV + Netflix on the home page → *Tatami* shows "בשירותים שלך: FreeTV" with the badge; adding Lev VOD from a card on *The King's Speech* updates the button, summary and cookie at once; no console errors
+
 ## Decisions
 
 | Date | Decision | Why |
@@ -130,6 +140,9 @@ Why: TMDB/JustWatch lists 35 providers for Israel but none of the local services
 | 2026-12-16 | Sources: public endpoints only, robots.txt respected, no headless browsers or logins | Stay within each site's stated rules; Kan and Reshet 13 block non-browser clients, so they wait |
 | 2026-12-16 | Disney+ not scraped | Its robots.txt disallows all crawlers except named search/social bots |
 | 2026-12-16 | Disney+ shown as an estimate from TMDB data (Disney-owned + on Disney+ in all 5 reference countries), labeled "likely" | No source has Israeli Disney+ data (TMDB/JustWatch and the Streaming Availability API both lack it); Disney's own titles are on Disney+ almost everywhere; requiring all five countries drops local and regionally licensed titles |
+| 2026-12-16 | "My services" saved in a cookie on the device, no account; never sent to the API | Nothing to sign up for, nothing personal stored server-side; the server still renders the personalized page (no flash) |
+| 2026-12-16 | Offer order and default tab follow the services saved at page load, not live ticks | Cards moving under the visitor's finger while they tick is disorienting; the badge and summary update live |
+| 2026-12-16 | Picker shows the top 24 services + the visitor's own, with a filter and "Show all" | US has 339 TMDB entries; most visitors want the big few |
 | 2026-12-16 | No scraping through the owner's Disney+ subscription | Subscription terms forbid automated access; the owner checks a small sample by hand instead |
 | 2026-12-16 | Matcher prefers "unmatched" over a guess (threshold 0.86 + margin 0.06) | A wrong service on a title page misleads; a missing one only under-reports |
 | 2026-12-16 | A sync returning under half of the previous catalog changes nothing and is logged as failed | A broken or changed source shouldn't wipe the catalog |
@@ -140,7 +153,7 @@ Why: TMDB/JustWatch lists 35 providers for Israel but none of the local services
 ## Next steps
 
 1. **Waiting on the owner:** fill in `docs/disney-plus-israel-checklist.md`. If Part A is mostly yes, keep the estimate; if Part B is mostly yes, loosen the rule (e.g. 4 of 5 countries); if Part A has many no's (e.g. Sony's Marvel films), tighten the company list or drop the estimate.
-2. **Up next — "My services":** let visitors mark the services they have (stored locally, no account) and highlight/sort those first; the catalog's `key`s are the stable ids to store.
+2. **Up next — options:** search results could flag titles on the visitor's services (needs availability per result, i.e. a lighter batch endpoint); TMDB's channel variants ("Netflix Standard with Ads", "… Amazon Channel") clutter the US/GB picker and could be grouped under their parent service.
 3. **More Israeli sources:** Cinematheque VOD (open HTML, prices from its store); then partial sources for Sting+/yes, Cellcom's public showcase (label `partial`); HOT/Partner need manual curation, user reports or a partnership. Kan/Reshet 13 block non-browser clients: ask them or skip.
 4. **Run syncs daily:** e.g. a scheduled `docker compose run --rm api python -m app.catalog sync all` (cron/Task Scheduler locally; a scheduled job in Phase 7).
 5. **Matcher review:** no-year titles with common phrases can mis-match (spot check: ~2 of 25 non-exact matches doubtful, e.g. a generic film title matched to an unrelated 2025 film). Add a small manual-override list (`match_status = manual`) and a CLI to list low-margin matches for review.

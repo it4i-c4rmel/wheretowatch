@@ -9,9 +9,11 @@ from app.schemas.api import (
     ErrorResponse,
     GeoResponse,
     SearchResponse,
+    ServicesResponse,
     TitleResponse,
 )
 from app.services.countries import list_countries, resolve_geo
+from app.services.providers import list_services
 from app.services.search import search_titles
 from app.services.titles import get_title
 
@@ -68,6 +70,22 @@ async def countries(
     """Countries offered in the selector, with names in `lang`."""
     response.headers["Cache-Control"] = "public, max-age=3600"
     return await list_countries(tmdb, cache, registry, lang)
+
+
+@router.get(
+    "/services", response_model=ServicesResponse, tags=["countries"], responses=_UPSTREAM_ERRORS
+)
+async def services(
+    response: Response,
+    tmdb: TmdbDep,
+    cache: CacheDep,
+    sessions: SessionsDep,
+    lang: LocaleDep,
+    country: CountryDep,
+) -> ServicesResponse:
+    """Streaming services in `country` that a visitor can mark as theirs."""
+    response.headers["Cache-Control"] = "public, max-age=3600"
+    return await list_services(tmdb, cache, sessions, country, lang)
 
 
 @router.get("/geo", response_model=GeoResponse, tags=["countries"])

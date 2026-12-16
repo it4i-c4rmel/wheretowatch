@@ -1,14 +1,17 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Frank_Ruhl_Libre, Heebo, Inter } from "next/font/google";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import type { ReactNode } from "react";
 
+import { MyServicesProvider } from "@/components/MyServicesProvider";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { directionOf, LOCALE_CODES } from "@/i18n/locales";
 import { routing } from "@/i18n/routing";
+import { parseServices, SERVICES_COOKIE } from "@/lib/my-services";
 
 import "../globals.css";
 
@@ -65,15 +68,18 @@ export default async function LocaleLayout({ children, params }: Props) {
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
+  const myServices = parseServices((await cookies()).get(SERVICES_COOKIE)?.value);
 
   return (
     <html lang={locale} dir={directionOf(locale)} className={fontVariables}>
       <body className="flex min-h-dvh flex-col">
         <div aria-hidden="true" className="ambient" />
         <NextIntlClientProvider>
-          <SiteHeader />
-          {children}
-          <SiteFooter />
+          <MyServicesProvider initial={myServices}>
+            <SiteHeader />
+            {children}
+            <SiteFooter />
+          </MyServicesProvider>
         </NextIntlClientProvider>
       </body>
     </html>

@@ -5,9 +5,11 @@ import { useLocale, useTranslations } from "next-intl";
 import { useId, useRef, useState } from "react";
 
 import type { Offer, OfferGroups } from "@/lib/api/client";
+import { mineFirst, preferredKind } from "@/lib/my-services";
 import type { OfferKind } from "@/lib/title";
 
-import { ExternalIcon } from "./icons";
+import { CheckIcon, ExternalIcon, PlusIcon } from "./icons";
+import { useMyServices } from "./MyServicesProvider";
 
 type Props = {
   offers: OfferGroups;
@@ -19,7 +21,13 @@ type Props = {
 export function OfferTabs({ offers, kinds }: Props) {
   const t = useTranslations("Offers");
   const id = useId();
-  const [selected, setSelected] = useState<OfferKind | undefined>(kinds[0]);
+  const { mine } = useMyServices();
+  // Order and first tab follow the services the visitor had when the page loaded, so
+  // cards don't jump while they tick services on and off.
+  const [pinned] = useState(mine);
+  const [selected, setSelected] = useState<OfferKind | undefined>(() =>
+    preferredKind(kinds, offers, pinned),
+  );
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const current = selected && kinds.includes(selected) ? selected : kinds[0];
 
@@ -46,6 +54,7 @@ export function OfferTabs({ offers, kinds }: Props) {
 
   return (
     <div>
+      <YourServicesSummary offers={offers} kinds={kinds} mine={mine} />
       <div
         role="tablist"
         aria-label={t("tabs")}
@@ -86,7 +95,7 @@ export function OfferTabs({ offers, kinds }: Props) {
         aria-labelledby={`${id}-tab-${current}`}
         className="mt-5 grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-3"
       >
-        {(offers[current] ?? []).map((offer) => (
+        {mineFirst(offers[current] ?? [], pinned).map((offer) => (
           <ProviderCard key={offer.key} offer={offer} />
         ))}
       </div>
@@ -99,7 +108,10 @@ export function OfferTabs({ offers, kinds }: Props) {
 
 function ProviderCard({ offer }: { offer: Offer }) {
   const t = useTranslations("Offers");
+  const tm = useTranslations("MyServices");
   const locale = useLocale();
+  const { mine, toggle } = useMyServices();
+  const isMine = mine.includes(offer.key);
   const price = offer.price
     ? new Intl.NumberFormat(locale, { style: "currency", currency: offer.price.currency }).format(
         offer.price.amount_minor / 100,
@@ -119,7 +131,16 @@ function ProviderCard({ offer }: { offer: Offer }) {
         <Monogram name={offer.name} />
       )}
       <span className="min-w-0 flex-1">
-        <bdi className="line-clamp-2 font-medium">{offer.name}</bdi>
+        <span className="flex items-center gap-2">
+          <span className="line-clamp-2 font-medium">
+            <bdi>{offer.name}</bdi>
+          </span>
+          {isMine && (
+            <span className="text-accent border-accent/40 shrink-0 rounded-full border px-1.5 text-[0.6875rem] leading-4 font-medium">
+              {tm("yours")}
+            </span>
+          )}
+        </span>
         {(price || offer.url || offer.partial || offer.estimated) && (
           <span className="text-fg-subtle mt-0.5 flex flex-wrap items-center gap-x-2 text-xs">
             {price && <span className="text-fg-muted">{t("price", { price })}</span>}
@@ -137,21 +158,77 @@ function ProviderCard({ offer }: { offer: Offer }) {
     </>
   );
 
-  const className = `glass flex min-h-[4.5rem] items-center gap-3 rounded-2xl p-3${
-    offer.estimated ? " border-dashed!" : ""
-  }`;
-  // Link only to the service itself (its page for this title), never to a listings site.
-  if (!offer.url) return <div className={className}>{body}</div>;
+  const inner = "flex min-w-0 flex-1 items-center gap-3 rounded-xl p-2";
   return (
-    <a
-      href={offer.url}
-      target="_blank"
-      rel="noopener noreferrer"
-      className={`${className} transition hover:bg-white/[0.08] active:scale-[0.98]`}
+    <div
+      className={`glass flex min-h-[4.5rem] items-center gap-1 rounded-2xl p-1${
+        offer.estimated ? " border-dashed!" : ""
+      }${isMine ? " ring-accent/50 ring-1" : ""}`}
     >
-      {body}
-      <span className="sr-only">{t("opensNewTab")}</span>
-    </a>
+      {/* Link only to the service itself (its page for this title), never to a listings site. */}
+      {offer.url ? (
+        <a
+          href={offer.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`${inner} transition hover:bg-white/[0.06] active:scale-[0.98]`}
+        >
+          {body}
+          <span className="sr-only">{t("opensNewTab")}</span>
+        </a>
+      ) : (
+        <div className={inner}>{body}</div>
+      )}
+      <button
+        type="button"
+        onClick={() => toggle(offer.key)}
+        aria-pressed={isMine}
+        aria-label={tm(isMine ? "remove" : "add", { name: offer.name })}
+        title={tm(isMine ? "remove" : "add", { name: offer.name })}
+        className={`grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-white/[0.08] ${
+          isMine ? "text-accent" : "text-fg-subtle"
+        }`}
+      >
+        {isMine ? <CheckIcon className="size-5" /> : <PlusIcon className="size-5" />}
+      </button>
+    </div>
+  );
+}
+
+/** "On your services: Netflix, FreeTV" above the tabs, once the visitor picked some. */
+function YourServicesSummary({
+  offers,
+  kinds,
+  mine,
+}: {
+  offers: OfferGroups;
+  kinds: OfferKind[];
+  mine: string[];
+}) {
+  const t = useTranslations("MyServices");
+  const locale = useLocale();
+  if (mine.length === 0) {
+    return <p className="text-fg-subtle mb-4 text-sm">{t("pickHint")}</p>;
+  }
+  const names = [
+    ...new Map(
+      kinds
+        .flatMap((kind) => offers[kind] ?? [])
+        .filter((o) => mine.includes(o.key))
+        .map((o) => [o.key, o.name]),
+    ).values(),
+  ];
+  return (
+    <p
+      className={`mb-4 flex items-center gap-2 text-sm ${names.length ? "text-fg" : "text-fg-muted"}`}
+    >
+      {names.length > 0 && <CheckIcon className="text-accent size-4 shrink-0" />}
+      {names.length
+        ? t("onYours", {
+            names: new Intl.ListFormat(locale, { type: "conjunction" }).format(names),
+          })
+        : t("notOnYours")}
+    </p>
   );
 }
 
