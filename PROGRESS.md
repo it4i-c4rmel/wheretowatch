@@ -4,12 +4,12 @@ Read with `PLAN.md` (architecture). Update after every milestone: tick tasks, lo
 
 ## Current status
 
-- **Phase:** 4d — More Israeli sources: Cinematheque VOD ✅, matcher review ✅, two-language tie-break ✅, Cellcom tv+ ✅ (yes/Sting+ block our client). Only the Disney+ tuning is left, and it waits on the owner. Next: **Phase 5 analytics** (Next steps 1).
-- **Last updated:** 2026-12-16 (latest commit: "Add Cellcom tv+ as a partial Israeli catalog source")
+- **Phase:** 5 — Analytics, in progress: milestone 1 (tables, batched writer, `POST /v1/events`) ✅; next the web app's events, then rollups + trending (Next steps 1). Phase 4d is done except the Disney+ tuning, which waits on the owner.
+- **Last updated:** 2026-12-16 (latest commit: "Add anonymous analytics events with a batched writer")
 - **Waiting on the owner:** Disney+ checklist results (`docs/disney-plus-israel-checklist.md`).
 - **Blockers:** none. TMDB token is in `.env` (personal, non-commercial developer key; never print or commit it).
 - **New session?** Paste `docs/next-session-prompt.md` (keep it current when the workflow changes).
-- **Tests:** API 137 · web 74, all green; lint, typecheck, format and build clean.
+- **Tests:** API 170 · web 74, all green; lint, typecheck, format and build clean.
 
 ### Live data (local Docker Postgres, 2026-12-16)
 | Source | Active items | Matched | Manual (by hand) | Unmatched |
@@ -36,7 +36,7 @@ Good titles for manual checks: *Tatami* `movie/1084066` (FreeTV + Cinematheque �
 | 4b. My services | ✅ Done (2026-12-16) |
 | 4c. Nightly catalog sync | ✅ Done (2026-12-16) |
 | 4d. More Israeli sources + matcher review | 🔄 Cinematheque VOD ✅, review CLI ✅, Cellcom tv+ ✅; Disney+ tuning waits on the owner |
-| 5. Analytics | ⏳ |
+| 5. Analytics | 🔄 Tables + writer + `POST /v1/events` ✅; web events, rollups + trending next |
 | 6. Polish | ⏳ |
 | 7. Launch | ⏳ |
 
@@ -151,6 +151,16 @@ Why: TMDB/JustWatch lists 35 providers for Israel but none of the local services
 - [x] Tests: API 137 (7 new: rail discovery, entries incl. dubbed/series/inactive, unknown shapes, paging without the preview page + de-duplication + docs tag, documentary rule, genres parsed, `match_pending` keeps docs to docs); 5 mutations caught
 - [x] Verified in Docker + browser: *Moonlight* (he, 375 px) shows "סלקום tv+ · קטלוג חלקי" under Stream (no link) and Lev under Rent; *Bluey* (en, desktop) shows Cellcom tv+ as its only IL service; the My services picker leads with Cellcom tv+ (after the browser's 1-hour cache of the list expires); no console errors
 
+## Phase 5 — Analytics (in progress)
+
+Privacy choices made by the owner before building (2026-12-16): cookieless daily visitor hash, raw events kept 90 days, search text stored normalized and filtered. See PLAN §3.
+
+- [x] **Milestone 1: tables + batched writer + `POST /v1/events`.** Migration `0003_analytics`: `search_events`, `title_views`, `country_changes`, `service_clicks` (no IPs, no cookies; `visitor_hash` from a daily Redis salt; device type from the User-Agent). `app/analytics/privacy.py` (opt-outs: GPC/DNT; bots; query filter drops emails and 6+ digit runs; daily salt; hash), `app/analytics/writer.py` (in-memory queue, batches every 2 s or 200 rows, drops on database errors or a full queue, flushes on shutdown). The endpoint validates country/lang (422), skips opted-out browsers and bots, and always answers 204. Settings `ANALYTICS_ENABLED`, `ANALYTICS_RETENTION_DAYS`
+- [x] Tests: API 170 (33 new: query filter cases, device/bot/opt-out, salt per day, hash, writer batches/full queue/outage/stop, endpoint rows, same-visitor hash, GPC/DNT/bot skipped, invalid batches, no database); 2 mutations caught (GPC ignored, query stored unfiltered)
+- [x] Verified in Docker: migration applied on start (`alembic check` clean); events posted through the web proxy (`localhost:3000/api/v1/events`) landed with a hashed visitor and `device = mobile`; a GPC request stored nothing; `country=FR` → 422. Test rows deleted
+- [ ] Milestone 2: the web app sends search, title-view, country-change and service-click events (sendBeacon; skipped under GPC/DNT)
+- [ ] Milestone 3: nightly rollups + 90-day cleanup in `catalog-sync`; `GET /v1/stats/trending` (admin key)
+
 ## Decisions
 
 | Date | Decision | Why |
@@ -217,12 +227,18 @@ Why: TMDB/JustWatch lists 35 providers for Israel but none of the local services
 | 2026-12-16 | Cellcom cards have no link | The showcase has no page per title (a pop-up), and linking every card to a page of 700 titles doesn't help the visitor |
 | 2026-12-16 | No hand-kept title list for now | Owner's choice after the Cellcom showcase turned out to miss titles (*Avatar: The Last Airbender*); revisit with HOT/Partner |
 | 2026-12-16 | A source's documentary may only match a TMDB documentary | Without a year, 16 of 25 Cellcom documentary matches were same-named feature films; the rule removes them and costs only titles TMDB doesn't file as documentaries (fixed by hand) |
+| 2026-12-16 | Analytics are cookieless: a visitor is a hash of IP + User-Agent with a random salt that changes daily (kept only in Redis) | Owner's choice: counts unique visitors per day without storing IPs or anything on the device, so no consent banner is planned (Phase 7 legal review to confirm) |
+| 2026-12-16 | Raw analytics events are kept 90 days; daily rollups are kept | Owner's choice: enough for trends and data gaps, less stored data |
+| 2026-12-16 | Search text is stored only as the normalized query, and not when it has an `@` or 6+ digits or is over 100 characters | Owner's choice: popular and zero-result queries without keeping emails, phone or ID numbers |
+| 2026-12-16 | GPC / DNT browsers and bots are not recorded at all | Respect an explicit opt-out; bots would skew trending |
+| 2026-12-16 | Events are queued in memory and written in batches by a background task; lost on errors rather than retried | Analytics must never slow down or break a page; a few lost events don't change trends |
+| 2026-12-16 | No title/visitor dimension tables and no monthly partitions (yet) | TMDB ids identify titles; cookieless means no visitor rows; a nightly delete by `occurred_at` is enough at this scale |
 
 ## Next steps
 
 In order. Each is one milestone: build, test, verify in Docker + browser, update this file, commit.
 
-1. **Phase 5 analytics** as in PLAN §3 (no "My services" collection without a new decision).
+1. **Phase 5 analytics** as in PLAN §3: milestone 2 (web app events via sendBeacon), then milestone 3 (rollups, 90-day cleanup, `/v1/stats/trending`). No "My services" collection without a new decision.
 2. **Disney+ estimate (waiting on the owner):** when `docs/disney-plus-israel-checklist.md` comes back filled in: Part A mostly yes → keep; Part B mostly yes → loosen (e.g. 4 of 5 countries); Part A many no's (e.g. Sony's Marvel films) → tighten the company list or drop the estimate. Record the result and decision here.
 3. **Other Israeli services:** none left that we can sync. yes/Sting+, Kan and Reshet 13 block non-browser clients; HOT and Partner are behind logins. Options are the owner's: ask them for a feed or permission, user reports, or a partnership. Cellcom's showcase is only a sample of its library (e.g. *Avatar: The Last Airbender* is on Cellcom tv+ but not on the showcase; the full library needs a login). A **hand-kept list** (titles the owner has seen on a service, shown as partial) would fill such gaps and suit HOT/Partner too; the owner declined it for now (2026-12-16). Optional cleanup: Cellcom's 35 close calls (`review list --ties --source cellcom_tv`).
 4. **Later product options:** flag titles on the visitor's services in search results (needs a light batch availability endpoint); group TMDB channel variants ("Netflix Standard with Ads", "… Amazon Channel") under their parent service in the picker and on cards.

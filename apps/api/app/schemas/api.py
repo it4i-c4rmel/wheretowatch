@@ -1,6 +1,6 @@
 """Public response models: the API contract the web app is generated from."""
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -128,6 +128,61 @@ class GeoResponse(BaseModel):
     detected: str | None = Field(description="Country from the CDN header, if any")
     country: str = Field(description="Country to preselect (always an enabled country)")
     is_supported: bool = Field(description="Whether the detected country is enabled")
+
+
+# --- analytics events (request bodies) --------------------------------------
+
+
+class TitleRef(BaseModel):
+    media_type: MediaTypeOut
+    id: int = Field(ge=1)
+
+
+class SearchEventIn(BaseModel):
+    """A finished search: sent when the visitor picks a result or leaves the search box."""
+
+    type: Literal["search"]
+    query: str = Field(max_length=200)
+    result_count: int = Field(ge=0, le=1000)
+    chosen: TitleRef | None = None
+
+
+class TitleViewEventIn(BaseModel):
+    type: Literal["title_view"]
+    title: TitleRef
+    available: bool = Field(description="The title has offers in the event's country")
+    offers_count: int = Field(ge=0, le=500)
+
+
+class CountryChangeEventIn(BaseModel):
+    """The visitor picked a country; the batch's `country` is the new one."""
+
+    type: Literal["country_change"]
+    from_country: str | None = Field(None, min_length=2, max_length=2)
+    auto_detected: bool = Field(description="The previous country was detected, not chosen")
+
+
+class ServiceClickEventIn(BaseModel):
+    """A click on a link to the service's own page for a title."""
+
+    type: Literal["service_click"]
+    title: TitleRef
+    offer_key: str = Field(max_length=60, pattern=r"^(tmdb|catalog):[a-z0-9_]+$")
+    offer_type: Literal["stream", "rent", "buy", "free"]
+
+
+EventIn = Annotated[
+    SearchEventIn | TitleViewEventIn | CountryChangeEventIn | ServiceClickEventIn,
+    Field(discriminator="type"),
+]
+
+
+class EventsRequest(BaseModel):
+    """Anonymous usage events from the web app (sent with navigator.sendBeacon)."""
+
+    lang: str = Field(description="UI locale")
+    country: str = Field(min_length=2, max_length=2, description="Country shown to the visitor")
+    events: list[EventIn] = Field(min_length=1, max_length=20)
 
 
 # --- errors ------------------------------------------------------------------

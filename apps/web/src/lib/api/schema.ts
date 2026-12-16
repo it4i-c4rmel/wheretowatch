@@ -124,6 +124,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Events
+         * @description Anonymous usage events. Always 204 for a valid batch: events from bots and from
+         *     browsers sending Global Privacy Control / Do Not Track are dropped without a word.
+         */
+        post: operations["events_v1_events_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -148,6 +169,24 @@ export interface components {
             /** Countries */
             countries: components["schemas"]["CountryOut"][];
         };
+        /**
+         * CountryChangeEventIn
+         * @description The visitor picked a country; the batch's `country` is the new one.
+         */
+        CountryChangeEventIn: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "country_change";
+            /** From Country */
+            from_country?: string | null;
+            /**
+             * Auto Detected
+             * @description The previous country was detected, not chosen
+             */
+            auto_detected: boolean;
+        };
         /** CountryOut */
         CountryOut: {
             /** Code */
@@ -170,6 +209,24 @@ export interface components {
         /** ErrorResponse */
         ErrorResponse: {
             error: components["schemas"]["ErrorBody"];
+        };
+        /**
+         * EventsRequest
+         * @description Anonymous usage events from the web app (sent with navigator.sendBeacon).
+         */
+        EventsRequest: {
+            /**
+             * Lang
+             * @description UI locale
+             */
+            lang: string;
+            /**
+             * Country
+             * @description Country shown to the visitor
+             */
+            country: string;
+            /** Events */
+            events: (components["schemas"]["SearchEventIn"] | components["schemas"]["TitleViewEventIn"] | components["schemas"]["CountryChangeEventIn"] | components["schemas"]["ServiceClickEventIn"])[];
         };
         /** GeoResponse */
         GeoResponse: {
@@ -278,6 +335,22 @@ export interface components {
             /** Currency */
             currency: string;
         };
+        /**
+         * SearchEventIn
+         * @description A finished search: sent when the visitor picks a result or leaves the search box.
+         */
+        SearchEventIn: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "search";
+            /** Query */
+            query: string;
+            /** Result Count */
+            result_count: number;
+            chosen?: components["schemas"]["TitleRef"] | null;
+        };
         /** SearchItem */
         SearchItem: {
             /** Id */
@@ -320,6 +393,25 @@ export interface components {
             /** Results */
             results: components["schemas"]["SearchItem"][];
         };
+        /**
+         * ServiceClickEventIn
+         * @description A click on a link to the service's own page for a title.
+         */
+        ServiceClickEventIn: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "service_click";
+            title: components["schemas"]["TitleRef"];
+            /** Offer Key */
+            offer_key: string;
+            /**
+             * Offer Type
+             * @enum {string}
+             */
+            offer_type: "stream" | "rent" | "buy" | "free";
+        };
         /** ServiceOut */
         ServiceOut: {
             /**
@@ -356,6 +448,16 @@ export interface components {
              * @description Our own catalog's services first, then TMDB's in its display order
              */
             services: components["schemas"]["ServiceOut"][];
+        };
+        /** TitleRef */
+        TitleRef: {
+            /**
+             * Media Type
+             * @enum {string}
+             */
+            media_type: "movie" | "tv";
+            /** Id */
+            id: number;
         };
         /** TitleResponse */
         TitleResponse: {
@@ -407,6 +509,22 @@ export interface components {
              * @default Streaming availability data provided by JustWatch via TMDB.
              */
             attribution: string;
+        };
+        /** TitleViewEventIn */
+        TitleViewEventIn: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "title_view";
+            title: components["schemas"]["TitleRef"];
+            /**
+             * Available
+             * @description The title has offers in the event's country
+             */
+            available: boolean;
+            /** Offers Count */
+            offers_count: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -671,6 +789,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["GeoResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    events_v1_events_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

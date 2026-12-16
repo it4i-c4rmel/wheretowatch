@@ -41,6 +41,11 @@ class Settings(BaseSettings):
     # Requests per client per minute on /v1/*. 0 disables rate limiting.
     rate_limit_per_minute: int = 120
 
+    # Anonymous usage analytics (POST /v1/events). Raw events are deleted after this many
+    # days; daily rollups are kept.
+    analytics_enabled: bool = True
+    analytics_retention_days: int = 90
+
     countries_file: Path = APP_DIR / "config" / "countries.yaml"
 
     @property

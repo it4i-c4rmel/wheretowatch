@@ -399,6 +399,41 @@
           }
         }
       }
+    },
+    "/v1/events": {
+      "post": {
+        "tags": [
+          "analytics"
+        ],
+        "summary": "Events",
+        "description": "Anonymous usage events. Always 204 for a valid batch: events from bots and from\nbrowsers sending Global Privacy Control / Do Not Track are dropped without a word.",
+        "operationId": "events_v1_events_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -454,6 +489,40 @@
         ],
         "title": "CountriesResponse"
       },
+      "CountryChangeEventIn": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "country_change",
+            "title": "Type"
+          },
+          "from_country": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Country"
+          },
+          "auto_detected": {
+            "type": "boolean",
+            "title": "Auto Detected",
+            "description": "The previous country was detected, not chosen"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "auto_detected"
+        ],
+        "title": "CountryChangeEventIn",
+        "description": "The visitor picked a country; the batch's `country` is the new one."
+      },
       "CountryOut": {
         "properties": {
           "code": {
@@ -507,6 +576,61 @@
           "error"
         ],
         "title": "ErrorResponse"
+      },
+      "EventsRequest": {
+        "properties": {
+          "lang": {
+            "type": "string",
+            "title": "Lang",
+            "description": "UI locale"
+          },
+          "country": {
+            "type": "string",
+            "maxLength": 2,
+            "minLength": 2,
+            "title": "Country",
+            "description": "Country shown to the visitor"
+          },
+          "events": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SearchEventIn"
+                },
+                {
+                  "$ref": "#/components/schemas/TitleViewEventIn"
+                },
+                {
+                  "$ref": "#/components/schemas/CountryChangeEventIn"
+                },
+                {
+                  "$ref": "#/components/schemas/ServiceClickEventIn"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "type",
+                "mapping": {
+                  "country_change": "#/components/schemas/CountryChangeEventIn",
+                  "search": "#/components/schemas/SearchEventIn",
+                  "service_click": "#/components/schemas/ServiceClickEventIn",
+                  "title_view": "#/components/schemas/TitleViewEventIn"
+                }
+              }
+            },
+            "type": "array",
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Events"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lang",
+          "country",
+          "events"
+        ],
+        "title": "EventsRequest",
+        "description": "Anonymous usage events from the web app (sent with navigator.sendBeacon)."
       },
       "GeoResponse": {
         "properties": {
@@ -729,6 +853,44 @@
         ],
         "title": "Price"
       },
+      "SearchEventIn": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "search",
+            "title": "Type"
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Query"
+          },
+          "result_count": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Result Count"
+          },
+          "chosen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TitleRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "query",
+          "result_count"
+        ],
+        "title": "SearchEventIn",
+        "description": "A finished search: sent when the visitor picks a result or leaves the search box."
+      },
       "SearchItem": {
         "properties": {
           "id": {
@@ -833,6 +995,43 @@
         ],
         "title": "SearchResponse"
       },
+      "ServiceClickEventIn": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "service_click",
+            "title": "Type"
+          },
+          "title": {
+            "$ref": "#/components/schemas/TitleRef"
+          },
+          "offer_key": {
+            "type": "string",
+            "maxLength": 60,
+            "pattern": "^(tmdb|catalog):[a-z0-9_]+$",
+            "title": "Offer Key"
+          },
+          "offer_type": {
+            "type": "string",
+            "enum": [
+              "stream",
+              "rent",
+              "buy",
+              "free"
+            ],
+            "title": "Offer Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "title",
+          "offer_key",
+          "offer_type"
+        ],
+        "title": "ServiceClickEventIn",
+        "description": "A click on a link to the service's own page for a title."
+      },
       "ServiceOut": {
         "properties": {
           "key": {
@@ -903,6 +1102,29 @@
           "services"
         ],
         "title": "ServicesResponse"
+      },
+      "TitleRef": {
+        "properties": {
+          "media_type": {
+            "type": "string",
+            "enum": [
+              "movie",
+              "tv"
+            ],
+            "title": "Media Type"
+          },
+          "id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "media_type",
+          "id"
+        ],
+        "title": "TitleRef"
       },
       "TitleResponse": {
         "properties": {
@@ -1040,6 +1262,37 @@
           "availability"
         ],
         "title": "TitleResponse"
+      },
+      "TitleViewEventIn": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "title_view",
+            "title": "Type"
+          },
+          "title": {
+            "$ref": "#/components/schemas/TitleRef"
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available",
+            "description": "The title has offers in the event's country"
+          },
+          "offers_count": {
+            "type": "integer",
+            "maximum": 500.0,
+            "minimum": 0.0,
+            "title": "Offers Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "title",
+          "available",
+          "offers_count"
+        ],
+        "title": "TitleViewEventIn"
       },
       "ValidationError": {
         "properties": {

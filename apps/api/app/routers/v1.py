@@ -3,16 +3,26 @@ from typing import Annotated
 from fastapi import APIRouter, Path, Query, Request, Response
 
 from app.clients.tmdb import MediaType
-from app.core.deps import CacheDep, CountryDep, LocaleDep, RegistryDep, SessionsDep, TmdbDep
+from app.core.deps import (
+    CacheDep,
+    CountryDep,
+    EventsDep,
+    LocaleDep,
+    RegistryDep,
+    SessionsDep,
+    TmdbDep,
+)
 from app.schemas.api import (
     CountriesResponse,
     ErrorResponse,
+    EventsRequest,
     GeoResponse,
     SearchResponse,
     ServicesResponse,
     TitleResponse,
 )
 from app.services.countries import list_countries, resolve_geo
+from app.services.events import record_events
 from app.services.providers import list_services
 from app.services.search import search_titles
 from app.services.titles import get_title
@@ -95,3 +105,20 @@ async def geo(
     """The visitor's country from CDN headers, resolved to an enabled country."""
     response.headers["Cache-Control"] = "private, no-store"
     return resolve_geo(request.headers, registry, lang)
+
+
+@router.post("/events", status_code=204, tags=["analytics"])
+async def events(
+    request: Request, body: EventsRequest, registry: RegistryDep, writer: EventsDep, cache: CacheDep
+) -> Response:
+    """Anonymous usage events. Always 204 for a valid batch: events from bots and from
+    browsers sending Global Privacy Control / Do Not Track are dropped without a word."""
+    await record_events(
+        body,
+        registry,
+        writer,
+        cache,
+        headers=request.headers,
+        client_ip=request.client.host if request.client else None,
+    )
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})

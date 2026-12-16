@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from app.analytics.writer import EventWriter
 from app.clients.tmdb import TmdbClient
 from app.core.cache import Cache
 from app.core.config import Settings, get_settings
@@ -53,9 +54,17 @@ def create_app(
         app.state.tmdb = tmdb
         app.state.cache = Cache(client)
         app.state.sessions = make_sessionmaker(engine) if engine is not None else None
+        # Analytics events are queued in memory and written in the background.
+        events = None
+        if app.state.sessions is not None and settings.analytics_enabled:
+            events = EventWriter(app.state.sessions)
+            events.start()
+        app.state.events = events
         try:
             yield
         finally:
+            if events is not None:
+                await events.stop()
             await tmdb.aclose()
             if redis is None:
                 await client.aclose()
