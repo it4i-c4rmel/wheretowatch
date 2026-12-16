@@ -22,6 +22,9 @@ logger = logging.getLogger(__name__)
 ACCEPT_SCORE = 0.86
 # The best candidate must beat the runner-up by this much, or it's ambiguous.
 MIN_MARGIN = 0.06
+# A tie is settled by the one contender whose titles agree with both the source's
+# Hebrew and its English name at least this closely (see `agrees_in_both`).
+BOTH_LANGUAGES_SIMILARITY = 0.95
 
 
 @dataclass(frozen=True)
@@ -71,6 +74,22 @@ def score(
     return title * year_factor(year, candidate.year, media_type)
 
 
+def agrees_in_both(names: list[str], candidate: Candidate) -> bool:
+    """True when the source has a Hebrew and a non-Hebrew name and the candidate's
+    titles match each of them. Two names agreeing is stronger evidence than either
+    alone: a famous film has its Israeli release title on TMDB, while an obscure film
+    of the same English name usually has no Hebrew title at all."""
+    hebrew = next((n for n in names if contains_hebrew(n)), None)
+    other = next((n for n in names if not contains_hebrew(n)), None)
+    if hebrew is None or other is None:
+        return False
+    return all(
+        max((similarity(name, t) for t in candidate.titles), default=0.0)
+        >= BOTH_LANGUAGES_SIMILARITY
+        for name in (hebrew, other)
+    )
+
+
 def rank(
     names: list[str],
     year: int | None,
@@ -98,7 +117,15 @@ def choose(
     if best_score < ACCEPT_SCORE:
         return MatchResult(None, best_score)
     if len(ranked) > 1 and best_score - ranked[1][0] < MIN_MARGIN:
-        return MatchResult(None, best_score)  # e.g. two films with the same name, no year
+        # A tie (e.g. two films with the same name). Settle it only if exactly one
+        # contender agrees with the source in both languages; otherwise leave it.
+        contenders = [
+            (s, c) for s, c in ranked if s >= ACCEPT_SCORE and best_score - s < MIN_MARGIN
+        ]
+        both = [(s, c) for s, c in contenders if agrees_in_both(names, c)]
+        if len(both) == 1:
+            return MatchResult(both[0][1].tmdb_id, both[0][0])
+        return MatchResult(None, best_score)
     return MatchResult(best.tmdb_id, best_score)
 
 

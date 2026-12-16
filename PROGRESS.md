@@ -4,22 +4,22 @@ Read with `PLAN.md` (architecture). Update after every milestone: tick tasks, lo
 
 ## Current status
 
-- **Phase:** 4d — More Israeli sources, in progress: Cinematheque VOD ✅, matcher review ✅. Next: **matcher: let both languages settle ties** (see Next steps 1).
+- **Phase:** 4d — More Israeli sources, in progress: Cinematheque VOD ✅, matcher review ✅, two-language tie-break ✅. Next: **partial Israeli sources** (see Next steps 1).
 - **Last updated:** 2026-12-16 (last commit before this: `9660a0a`)
 - **Waiting on the owner:** Disney+ checklist results (`docs/disney-plus-israel-checklist.md`).
 - **Blockers:** none. TMDB token is in `.env` (personal, non-commercial developer key; never print or commit it).
 - **New session?** Paste `docs/next-session-prompt.md` (keep it current when the workflow changes).
-- **Tests:** API 128 · web 74, all green; lint, typecheck, format and build clean.
+- **Tests:** API 130 · web 74, all green; lint, typecheck, format and build clean.
 
 ### Live data (local Docker Postgres, 2026-12-16)
 | Source | Active items | Matched | Manual (by hand) | Unmatched |
 |---|---|---|---|---|
 | `freetv` | 6,043 | 1,473 | 3 | 4,567 (mostly clips, news and episodes, not TMDB titles) |
-| `lev_vod` | 368 | 309 | 0 | 59 (53 are close calls: see Next steps 1) |
+| `lev_vod` | 368 | 353 | 0 | 15 (9 genuine ties, e.g. the Hebrew title matches one film and the English another) |
 | `cinematheque_vod` | 93 | 76 | 6 (5 set, 1 "not a title") | 11 (lectures, very local titles) |
 | `disney_plus` (estimate) | 851 | 851 | — | — |
 
-Review backlog (`review list` / `review list --ties`): doubtful matches freetv 233 (almost all without a year), lev 6, cinematheque 2; close calls freetv 45, lev 53. Manual decisions live only in this database (see Next steps 7).
+Review backlog (`review list` / `review list --ties`): doubtful matches freetv 233 (almost all without a year), lev 6, cinematheque 2; close calls freetv 45, lev 9. Manual decisions live only in this database (see Next steps 6).
 
 Good titles for manual checks: *Tatami* `movie/1084066` (FreeTV + Cinematheque ₪19.90 in IL, no TMDB IL offers), *The King's Speech* `movie/45269` (Apple TV + Lev VOD ₪19.90), *Everybody Loves Touda* `movie/1246211` (Cinematheque, Free: priced ₪0 as a pre-premiere), *Turning Red* (Disney+ "likely" card), Shtisel in GB (empty state).
 
@@ -138,7 +138,11 @@ Why: TMDB/JustWatch lists 35 providers for Israel but none of the local services
 - [x] Used for real: the two matches PROGRESS called doubtful (FreeTV "משחק מסוכן" → *Relay*, "לא מושלמת" → *Strife*) are **correct** (FreeTV's own descriptions name Riz Ahmed / Lily James and Asher Keddie's Evelyn Jones) and are confirmed; Cinematheque ties set by country + year: *Dreams*, *Love*, *Sex* (Haugerud, Norway), *Shepherds* (Canada/France), *Redress* (France/Taiwan, TMDB dates it 2025: the top-scoring exact-year candidate, *The Fix*, would have been wrong); the Fellini lecture marked "not a title"; a re-sync kept every decision
 - [x] Tests: API 128 (8 new: syncs keep manual rows, the matcher skips them, shown vs hidden, which rows the lists pick, list/show output, `set` checks TMDB, ok/not-title/clear); mutation-checked
 - [x] Verified in Docker + browser: *Love* (he, 375 px) and *Redress* (en, desktop) now show Cinematheque ₪19.90 linking to its page; *The Fix* has no Cinematheque offer; no console errors
-- [ ] Partial sources for Sting+/yes, Cellcom (Next steps 3)
+- [x] **Two-language tie-break:** when the top candidates tie, the matcher accepts the one contender whose titles match both the source's Hebrew and English names (≥ 0.95 each); with no such candidate, or two, it stays unmatched. Only sources with both names benefit (Lev); Hebrew-only sources (FreeTV, Cinematheque) are unchanged
+- [x] Re-matched for real (`match --retry-unmatched`, 18 s): 44 new Lev matches, all 44 checked by hand against TMDB and all correct (*The Artist*, *Moonlight*, *Arrival*, *Past Lives*, *Aftersun*, *Cold War*...; year-off ones like *Disobedience* and *Asia* are festival vs release years); Lev matched 309 → 353, close calls 53 → 9
+- [x] Tests: API 130 (2 new: ties settled by both languages incl. *The Artist*, *Amy*, *Julieta*; ties kept with one language (*Redress*), two agreeing candidates, or a weak agreeing candidate); 3 mutations caught
+- [x] Verified in Docker + browser: *Moonlight* (he, 375 px) and *Past Lives* (en, desktop) now show Lev VOD ₪19.90; no console errors
+- [ ] Partial sources for Sting+/yes, Cellcom (Next steps 1)
 
 ## Decisions
 
@@ -198,17 +202,17 @@ Why: TMDB/JustWatch lists 35 providers for Israel but none of the local services
 | 2026-12-16 | Manual match decisions are a `match_status` in the catalog table, edited through a CLI, not a file of overrides | The status and its display already existed; a CLI checks TMDB ids and shows candidates; export for deploy is a later step |
 | 2026-12-16 | Syncs never change a manual row, even when the source renames the title or names another TMDB id | A person checked it; a source tweak shouldn't silently undo that |
 | 2026-12-16 | Review lists use stored scores (score < 0.95 = doubtful; unmatched ≥ 0.86 = close call), no new margin column | A no-year match scores ≤ 0.9, so one threshold covers both; candidates and the runner-up are fetched live when listing |
-| 2026-12-16 | No automatic "exact year beats one year off" rule | *Redress* (Cinematheque 2024, TMDB 2025) would have gone to the wrong film; close calls stay for a person, or for a safer rule (Next steps 1) |
+| 2026-12-16 | No automatic "exact year beats one year off" rule | *Redress* (Cinematheque 2024, TMDB 2025) would have gone to the wrong film; close calls stay for a person, or for the two-language rule below |
+| 2026-12-16 | A tie is settled by the one candidate that matches the source's Hebrew **and** English titles; no popularity or exact-year tie-break | Two independent names agreeing is strong evidence (44/44 new matches correct); popularity or "exact year wins" would have picked *The Fix* over *Redress* |
 | 2026-12-16 | No English titles for Cinematheque (would need one more request per film) | Hebrew title + year already matched 82%, all correct; the misses are ties that an English title wouldn't settle |
 
 ## Next steps
 
 In order. Each is one milestone: build, test, verify in Docker + browser, update this file, commit.
 
-1. **Matcher: let both languages settle ties.** Most of Lev's 53 close calls are a famous film tied with an obscure one of the same name and year ±1 (*The Artist*, *Moonlight*, *Amy*, *Julieta*); the right one is the TMDB entry whose titles agree with **both** the source's Hebrew and English titles, while the obscure one has no Hebrew title. Rule to try: when the source gives both names, prefer a candidate that matches both over one that matches only one (single-language sources such as Cinematheque stay as they are). Check the change with `review list --ties` before and after, spot-check the newly accepted matches, and look at FreeTV's 233 no-year matches by sample (`review list --source freetv`).
+1. **More Israeli sources:** partial sources for Sting+/yes and Cellcom's public showcase (label `partial`) — research robots.txt and public endpoints first. HOT/Partner are behind logins: manual curation, user reports or a partnership. Kan/Reshet 13 block non-browser clients: ask them, or skip.
 2. **Disney+ estimate (waiting on the owner):** when `docs/disney-plus-israel-checklist.md` comes back filled in: Part A mostly yes → keep; Part B mostly yes → loosen (e.g. 4 of 5 countries); Part A many no's (e.g. Sony's Marvel films) → tighten the company list or drop the estimate. Record the result and decision here.
-3. **More Israeli sources:** partial sources for Sting+/yes and Cellcom's public showcase (label `partial`) — research robots.txt and public endpoints first. HOT/Partner are behind logins: manual curation, user reports or a partnership. Kan/Reshet 13 block non-browser clients: ask them, or skip.
-4. **Later product options:** flag titles on the visitor's services in search results (needs a light batch availability endpoint); group TMDB channel variants ("Netflix Standard with Ads", "… Amazon Channel") under their parent service in the picker and on cards.
-5. **Phase 5 analytics** as in PLAN §3 (no "My services" collection without a new decision).
-6. **Phase 6 polish:** motion and transitions, PWA, OG images, a11y audit, Lighthouse; English copy says "in United Kingdom" (TMDB names have no article) — rephrase; send each page only its message namespaces. **Playwright E2E** (en + he, mobile + desktop) isn't set up yet; flows are verified by hand. Add it before Phase 7.
-7. **Phase 7 (deploy):** manual match decisions (`match_status = manual`) live only in the local database: add a `review export` / `import` (or copy the rows) before moving to a hosted Postgres. the visitor IP is only trustworthy behind a platform that overwrites `X-Forwarded-For` (Vercel, Cloudflare); keep `FORWARDED_ALLOW_IPS` limited to the web tier. Deploy `catalog-sync` next to the API. TMDB's commercial license is needed before any revenue.
+3. **Later product options:** flag titles on the visitor's services in search results (needs a light batch availability endpoint); group TMDB channel variants ("Netflix Standard with Ads", "… Amazon Channel") under their parent service in the picker and on cards.
+4. **Phase 5 analytics** as in PLAN §3 (no "My services" collection without a new decision).
+5. **Phase 6 polish:** motion and transitions, PWA, OG images, a11y audit, Lighthouse; English copy says "in United Kingdom" (TMDB names have no article) — rephrase; send each page only its message namespaces. **Playwright E2E** (en + he, mobile + desktop) isn't set up yet; flows are verified by hand. Add it before Phase 7.
+6. **Phase 7 (deploy):** manual match decisions (`match_status = manual`) live only in the local database: add a `review export` / `import` (or copy the rows) before moving to a hosted Postgres. the visitor IP is only trustworthy behind a platform that overwrites `X-Forwarded-For` (Vercel, Cloudflare); keep `FORWARDED_ALLOW_IPS` limited to the web tier. Deploy `catalog-sync` next to the API. TMDB's commercial license is needed before any revenue.

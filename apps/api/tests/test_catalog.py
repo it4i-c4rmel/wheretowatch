@@ -163,6 +163,40 @@ def test_same_title_without_a_year_is_ambiguous() -> None:
     assert matcher.choose(["Dune"], None, films).tmdb_id is None
 
 
+def test_a_tie_is_settled_by_the_one_candidate_that_agrees_in_both_languages() -> None:
+    # Lev lists "הארטיסט" / "THE ARTIST" (2011); TMDB also has an obscure "The Artist"
+    # (2012) with no Hebrew title. The famous film matches both names.
+    famous = cand(74643, "הארטיסט", "The Artist", year=2011, pop=20)
+    obscure = cand(370425, "The Artist", year=2012)
+    result = matcher.choose(["הארטיסט", "THE ARTIST"], 2011, [obscure, famous])
+    assert result.tmdb_id == 74643
+    # Even when the other film has the exact year and the agreeing one is a year off.
+    amy = cand(1, "איימי", "Amy", year=2015)
+    other_amy = cand(2, "Amy", year=2015, pop=50)
+    assert matcher.choose(["איימי", "Amy"], 2015, [other_amy, amy]).tmdb_id == 1
+    julieta = cand(3, "חולייטה", "Julieta", year=2016)
+    julieta_2015 = cand(4, "Julieta", year=2015)
+    assert matcher.choose(["חולייטה", "Julieta"], 2015, [julieta_2015, julieta]).tmdb_id == 3
+
+
+def test_a_tie_stays_unmatched_without_two_languages_or_with_two_agreeing() -> None:
+    # Hebrew only (Cinematheque): "התיקון" 2024 is *Redress* (TMDB 2025), not *The Fix*.
+    fix = cand(931940, "התיקון", "The Fix", year=2024)
+    redress = cand(1235294, "התיקון", "La réparation", year=2025)
+    assert matcher.choose(["התיקון"], 2024, [fix, redress]).tmdb_id is None
+    # Both candidates agree in both languages: still a tie.
+    a = cand(1, "הצרפתי", "The French", year=2014)
+    b = cand(2, "הצרפתי", "The French", year=2014)
+    assert matcher.choose(["הצרפתי", "The French"], 2014, [a, b]).tmdb_id is None
+    # The agreeing candidate must itself be a contender, not a weak match.
+    strong = cand(5, "Love", year=2015)
+    weak = cand(6, "אהבה", "Love", year=2009)  # five years off
+    assert (
+        matcher.choose(["אהבה", "Love"], 2015, [strong, cand(7, "Love", year=2015), weak]).tmdb_id
+        is None
+    )
+
+
 def test_a_different_title_is_not_matched() -> None:
     result = matcher.choose(["Love Island - Adel"], 2024, [cand(5, "Love Island", year=2024)])
     assert result.tmdb_id is None
