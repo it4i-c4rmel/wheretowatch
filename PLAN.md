@@ -107,7 +107,7 @@ wheretowatch/
     src/app/[locale]/{page.tsx,title/[type]/[id]/page.tsx,layout.tsx}
     src/components/{SearchCombobox,CountrySelector,OfferGroup,ProviderCard,AmbientBackdrop}.tsx
     src/i18n/{routing.ts,request.ts}   messages/{en,he}.json
-    src/lib/api.ts (generated types)  proxy.ts (Next 16's renamed middleware)
+    src/lib/api/{schema.ts (generated), client.ts}  proxy.ts (Next 16's renamed middleware)
 ```
 
 ---

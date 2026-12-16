@@ -1,0 +1,7 @@
+# pnpm settings for this project (it is a single package, not a workspace).
+# Install scripts we reviewed and chose not to run. Both only build/verify native
+# binaries that ship prebuilt for our platforms, and next-intl uses them only for
+# its optional message extractor, which this app does not use.
+allowBuilds:
+  "@parcel/watcher": false
+  "@swc/core": false

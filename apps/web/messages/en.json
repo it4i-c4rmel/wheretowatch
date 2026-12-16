@@ -1,0 +1,28 @@
+{
+  "Metadata": {
+    "title": "WhereToWatch — find where to stream any movie or show",
+    "description": "Search any movie or TV show to see where it's streaming, for rent or to buy in your country."
+  },
+  "Header": {
+    "home": "WhereToWatch home",
+    "switchLanguage": "Language"
+  },
+  "Home": {
+    "eyebrow": "Your streaming guide",
+    "headline": "Where to watch <em>anything</em>.",
+    "subtitle": "Search any movie or TV show to see where it's streaming, for rent or to buy in your country.",
+    "searchLabel": "Search for a movie or TV show",
+    "searchPlaceholder": "Try “Inception”",
+    "searchSubmit": "Search",
+    "comingSoon": "Search goes live in the next build."
+  },
+  "Footer": {
+    "attribution": "Streaming availability data by JustWatch. Movie and TV data by TMDB.",
+    "tmdbNotice": "This product uses the TMDB API but is not endorsed or certified by TMDB."
+  },
+  "NotFound": {
+    "title": "Nothing showing here",
+    "body": "This page doesn't exist, or it moved.",
+    "back": "Back to search"
+  }
+}

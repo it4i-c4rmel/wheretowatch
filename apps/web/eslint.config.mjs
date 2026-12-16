@@ -1,10 +1,19 @@
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
+import logical from "./eslint-rules/logical-classes.mjs";
+
 const config = [
   ...nextVitals,
   ...nextTs,
-  { ignores: [".next/**", "node_modules/**", "next-env.d.ts"] },
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    plugins: { logical },
+    rules: { "logical/no-physical-classes": "error" },
+  },
+  {
+    ignores: [".next/**", "node_modules/**", "next-env.d.ts", "src/lib/api/schema.ts"],
+  },
 ];
 
 export default config;

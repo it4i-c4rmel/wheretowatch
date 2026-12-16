@@ -20,7 +20,8 @@ A mobile-first web app. A user searches a movie or TV show, picks a country, and
 - **Caching:** Redis, keys and TTLs as in `PLAN.md` §2. One TMDB watch-providers call covers every country, so cache per title, not per country. If Redis is down, the API still serves, uncached.
 - **Outbound provider links** go through `GET /go/{token}` (click logged server-side, then 302). Link types: `deep`, `search`, `tmdb`.
 - **Analytics writes never block a response** (background tasks). No raw IPs stored; visitors are anonymous IDs.
-- **Frontend layout uses CSS logical properties only** (`ms-`, `pe-`, `start-`, `text-start`, `inset-inline`); never `ml-`, `pl-`, `left-`. Titles render in `<bdi>`/`dir="auto"`. Flags are SVG, not emoji (Windows doesn't render flag emoji).
+- **All UI text lives in `messages/*.json`** (no hardcoded strings in components); use `Link`/`useRouter` from `@/i18n/navigation`, not `next/link`.
+- **Frontend layout uses CSS logical properties only** (`ms-`, `pe-`, `start-`, `text-start`, `inset-inline`); never `ml-`, `pl-`, `left-` (`pnpm lint` enforces this). Titles render in `<bdi>`/`dir="auto"`. Flags are SVG, not emoji (Windows doesn't render flag emoji).
 
 ## Tech stack
 
@@ -28,7 +29,7 @@ A mobile-first web app. A user searches a movie or TV show, picks a country, and
 |---|---|
 | API | Python 3.12, FastAPI, Pydantic v2 + pydantic-settings, httpx2 (async HTTP), redis-py asyncio, Pillow, PyYAML, uv |
 | API tests | pytest (+ anyio for async tests), `httpx2.MockTransport` serving TMDB fixtures, fakeredis, ruff |
-| Web | Next.js 16 App Router, React 19, TypeScript 6.0, pnpm 12, Node 26 |
+| Web | Next.js 16 App Router, React 19, TypeScript 6.0, next-intl 4, Tailwind CSS 4, openapi-fetch + openapi-typescript, Vitest, pnpm 12, Node 26 |
 | Data | PostgreSQL 16 (analytics), Redis 7 (cache, rate limits) |
 | Infra | Docker Compose locally; GitHub Actions CI (`.github/workflows/ci.yml`) |
 
@@ -46,8 +47,14 @@ apps/api/
   app/routers/             thin HTTP layer: health.py, v1.py (validate -> service -> schema)
   tests/                   pytest; conftest.py has FakeTmdb; fixtures/ holds TMDB-shaped JSON
 apps/web/
-  src/app/                 Next.js routes (locale routing arrives in Phase 2)
-  src/lib/                 api client and helpers
+  src/proxy.ts             locale redirect (Next 16 "proxy" = middleware)
+  src/i18n/                locales.ts (registry), routing, request, navigation (locale-aware Link)
+  src/app/[locale]/        pages; layout.tsx renders <html lang dir> and fonts
+  src/components/          shared UI
+  src/lib/api/             schema.ts (generated, don't edit) + client.ts (typed openapi-fetch)
+  messages/{en,he}.json    UI strings (ICU); keys must match across locales
+  eslint-rules/            logical-property lint rule;  scripts/ CSS logical-property check
+  tests/                   Vitest
 PLAN.md  PROGRESS.md  docker-compose.yml  .env.example
 ```
 
@@ -83,8 +90,11 @@ Web (`apps/web`):
 ```powershell
 pnpm install
 pnpm dev                                       # http://localhost:3000
-pnpm lint ; pnpm typecheck ; pnpm format:check ; pnpm build
+pnpm lint ; pnpm typecheck ; pnpm format:check ; pnpm test ; pnpm build
+pnpm gen:api                                   # regenerate API types from openapi.json
 ```
+
+After changing API schemas or routes: `uv run python scripts/export_openapi.py` (in `apps/api`), then `pnpm gen:api` (in `apps/web`). CI fails if either generated file is stale.
 
 ## Environment
 

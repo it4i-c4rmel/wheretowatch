@@ -29,9 +29,11 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest
+      - name: OpenAPI schema is up to date (run scripts/export_openapi.py)
+        run: uv run python scripts/export_openapi.py && git diff --exit-code -- ../web/openapi.json
 
   web:
-    name: Web (lint + typecheck + build)
+    name: Web (lint + typecheck + test + build)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -50,6 +52,9 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm format:check
+      - run: pnpm test
+      - name: API types match openapi.json (run pnpm gen:api)
+        run: pnpm gen:api && git diff --exit-code -- src/lib/api/schema.ts
       - run: pnpm build
 
   docker:

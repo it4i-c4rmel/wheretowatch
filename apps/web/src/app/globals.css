@@ -1,71 +1,101 @@
-/* Placeholder styles for Phase 0. Design tokens, fonts and Tailwind arrive in Phase 2. */
-:root {
-  --bg: #0b0b0f;
-  --fg: #f2efe9;
-  --muted: #8a8794;
-  --ok: #5ee6a8;
-  --bad: #ff6b6b;
+@import "tailwindcss";
+
+/*
+ * Design tokens — "Midnight Cinema, editorial" (PLAN.md §5).
+ * Layout must use logical properties only (margin-inline, padding-inline-start, inset-inline...);
+ * `pnpm lint` rejects physical ones in CSS and in className strings.
+ */
+@theme {
+  --color-ink: #0b0b0f;
+  --color-ink-raised: #15151c;
+  --color-fg: #f2efe9;
+  --color-fg-muted: #a7a3b0;
+  --color-fg-subtle: #8a8695;
+  --color-line: rgb(255 255 255 / 0.1);
+  --color-glass: rgb(255 255 255 / 0.05);
+  --color-accent: #e9c46a;
+
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Ambient colors. Phase 6 sets these from the poster palette on title pages. */
+  --ambient-1: rgb(233 196 106 / 0.1);
+  --ambient-2: rgb(94 92 230 / 0.12);
 }
 
-* {
-  box-sizing: border-box;
+/* Each role pairs a Latin face with a Hebrew one; the browser picks per character. */
+@theme inline {
+  --font-display: var(--font-fraunces), var(--font-frank-ruhl), Georgia, serif;
+  --font-sans: var(--font-inter), var(--font-heebo), system-ui, sans-serif;
 }
 
-html,
-body {
-  margin: 0;
-  min-height: 100dvh;
-  background: var(--bg);
-  color: var(--fg);
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    sans-serif;
+@layer base {
+  html {
+    background-color: var(--color-ink);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  ::selection {
+    background-color: var(--color-accent);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
 }
 
-.shell {
-  min-height: 100dvh;
-  display: grid;
-  place-content: center;
-  gap: 1rem;
-  padding-inline: 1.5rem;
-  text-align: center;
+/* Frosted surface for the search bar, sheets and cards. */
+@utility glass {
+  background-color: var(--color-glass);
+  border: 1px solid var(--color-line);
+  backdrop-filter: blur(24px) saturate(140%);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+
+  @supports not (backdrop-filter: blur(1px)) {
+    background-color: var(--color-ink-raised);
+  }
 }
 
-.eyebrow {
-  margin: 0;
-  letter-spacing: 0.3em;
-  text-transform: uppercase;
-  font-size: 0.75rem;
-  color: var(--muted);
+/* Headline emphasis: italic serif in Latin. Hebrew has no true italic, so use color only. */
+.headline em {
+  color: var(--color-accent);
+  font-style: italic;
+}
+:lang(he) .headline em {
+  font-style: normal;
 }
 
-h1 {
-  margin: 0;
-  font-family: Georgia, "Times New Roman", serif;
-  font-weight: 400;
-  font-size: clamp(2.5rem, 9vw, 5.5rem);
-  line-height: 1;
+/* Soft colored light behind the page, plus a faint film grain on top. */
+.ambient {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60vmax 45vmax at 15% 10%, var(--ambient-1), transparent 70%),
+    radial-gradient(55vmax 40vmax at 90% 85%, var(--ambient-2), transparent 70%);
+  transition: background 600ms var(--ease-out-soft);
 }
 
-.status {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  margin: 0;
-  font-size: 0.875rem;
-  color: var(--muted);
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-.dot {
-  inline-size: 0.5rem;
-  block-size: 0.5rem;
-  border-radius: 50%;
-  background: var(--bad);
-}
-
-.status[data-ok="true"] .dot {
-  background: var(--ok);
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

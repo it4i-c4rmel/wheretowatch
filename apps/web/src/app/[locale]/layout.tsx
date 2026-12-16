@@ -1,0 +1,81 @@
+import type { Metadata, Viewport } from "next";
+import { Fraunces, Frank_Ruhl_Libre, Heebo, Inter } from "next/font/google";
+import { notFound } from "next/navigation";
+import { hasLocale, NextIntlClientProvider } from "next-intl";
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import type { ReactNode } from "react";
+
+import { SiteFooter } from "@/components/SiteFooter";
+import { SiteHeader } from "@/components/SiteHeader";
+import { directionOf, LOCALE_CODES } from "@/i18n/locales";
+import { routing } from "@/i18n/routing";
+
+import "../globals.css";
+
+// Latin and Hebrew faces are paired in one stack per role (see globals.css). Each file
+// only covers its own script, so the browser downloads a face only when the page uses it.
+const fraunces = Fraunces({
+  subsets: ["latin"],
+  style: ["normal", "italic"],
+  variable: "--font-fraunces",
+  display: "swap",
+});
+const frankRuhl = Frank_Ruhl_Libre({
+  subsets: ["hebrew"],
+  variable: "--font-frank-ruhl",
+  display: "swap",
+});
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+const heebo = Heebo({ subsets: ["hebrew"], variable: "--font-heebo", display: "swap" });
+
+const fontVariables = [fraunces, frankRuhl, inter, heebo].map((f) => f.variable).join(" ");
+
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+
+type Props = { children: ReactNode; params: Promise<{ locale: string }> };
+
+export function generateStaticParams() {
+  return LOCALE_CODES.map((locale) => ({ locale }));
+}
+
+export async function generateMetadata({ params }: Omit<Props, "children">): Promise<Metadata> {
+  const { locale } = await params;
+  if (!hasLocale(routing.locales, locale)) return {};
+  const t = await getTranslations({ locale, namespace: "Metadata" });
+  return {
+    metadataBase: new URL(SITE_URL),
+    title: t("title"),
+    description: t("description"),
+    alternates: {
+      canonical: `/${locale}`,
+      languages: Object.fromEntries(LOCALE_CODES.map((code) => [code, `/${code}`])),
+    },
+  };
+}
+
+export const viewport: Viewport = {
+  themeColor: "#0b0b0f",
+  colorScheme: "dark",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
+export default async function LocaleLayout({ children, params }: Props) {
+  const { locale } = await params;
+  if (!hasLocale(routing.locales, locale)) notFound();
+  setRequestLocale(locale);
+
+  return (
+    <html lang={locale} dir={directionOf(locale)} className={fontVariables}>
+      <body className="flex min-h-dvh flex-col">
+        <div aria-hidden="true" className="ambient" />
+        <NextIntlClientProvider>
+          <SiteHeader />
+          {children}
+          <SiteFooter />
+        </NextIntlClientProvider>
+      </body>
+    </html>
+  );
+}
