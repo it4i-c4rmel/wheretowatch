@@ -58,7 +58,7 @@ Layering: routers → services → clients. Routers hold no business logic; only
 - **API errors** use `{"error": {"code", "message"}}` with stable `code`s (the web app translates by code). Request-validation errors keep FastAPI's 422 `detail` shape.
 - **Non-ASCII in Python source:** write characters as named escapes, e.g. `"\N{HEBREW LETTER ALEF}"`. (In this environment, `\uXXXX` escapes in tool input get decoded into raw characters before they reach the file.) Real Hebrew text is fine in tests and fixtures; ruff's RUF001 is disabled for `tests/`.
 - **Tests** never hit the network or a real Redis: build the app with `create_app(settings, tmdb_transport=..., redis=fakeredis.FakeAsyncRedis())` (see `tests/conftest.py`). Async unit tests use `pytest.mark.anyio`.
-- New TMDB fixtures follow `<endpoint>_<id>_<language>.json` in `tests/fixtures/`.
+- TMDB fixtures follow `<endpoint>_<id>_<language>.json`. Hand-written scenario fixtures live in `tests/fixtures/`; real recordings in `tests/fixtures/recorded/` are only changed by re-recording (see its README).
 - Every endpoint that accepts `country` or `lang` uses `CountryDep` / `LocaleDep` from `app/core/deps.py`.
 
 ## Commands
@@ -76,6 +76,7 @@ API (`apps/api`):
 uv sync
 uv run uvicorn app.main:app --reload          # http://localhost:8000/docs
 uv run ruff check . ; uv run ruff format --check . ; uv run pytest
+uv run python scripts/record_fixtures.py     # re-record real TMDB responses (needs token)
 ```
 
 Web (`apps/web`):

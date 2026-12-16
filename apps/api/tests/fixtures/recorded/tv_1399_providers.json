@@ -1,0 +1,151 @@
+{
+  "id": 1399,
+  "results": {
+    "DE": {
+      "link": "https://www.themoviedb.org/tv/1399-game-of-thrones/watch?locale=DE",
+      "buy": [
+        {
+          "logo_path": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png",
+          "provider_id": 2,
+          "provider_name": "Apple TV Store",
+          "display_priority": 7
+        },
+        {
+          "logo_path": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png",
+          "provider_id": 10,
+          "provider_name": "Amazon Video",
+          "display_priority": 9
+        },
+        {
+          "logo_path": "/f1uWfExJA6DSAvuTL0YJ9Kyftfg.png",
+          "provider_id": 178,
+          "provider_name": "MagentaTV",
+          "display_priority": 18
+        },
+        {
+          "logo_path": "/mjB4eyswPoC0XeJPUd1W1oitOlh.png",
+          "provider_id": 20,
+          "provider_name": "maxdome Store",
+          "display_priority": 21
+        },
+        {
+          "logo_path": "/kWgg0b4wHDr4pwSyOXVK8nAsNKB.png",
+          "provider_id": 1993,
+          "provider_name": "Videoload",
+          "display_priority": 105
+        },
+        {
+          "logo_path": "/iUGee0WhY5ZSBZZuCunNt0K7au2.png",
+          "provider_id": 2209,
+          "provider_name": "Freenet meinVOD",
+          "display_priority": 127
+        }
+      ],
+      "flatrate": [
+        {
+          "logo_path": "/skypuy7SXuugIQeYg0IglmzoKaS.png",
+          "provider_id": 1899,
+          "provider_name": "HBO Max",
+          "display_priority": 216
+        },
+        {
+          "logo_path": "/64fLWeSyZ1KQZhIdvTdy4QHeWty.png",
+          "provider_id": 1825,
+          "provider_name": "HBO Max Amazon Channel",
+          "display_priority": 217
+        }
+      ]
+    },
+    "GB": {
+      "link": "https://www.themoviedb.org/tv/1399-game-of-thrones/watch?locale=GB",
+      "flatrate": [
+        {
+          "logo_path": "/64fLWeSyZ1KQZhIdvTdy4QHeWty.png",
+          "provider_id": 1825,
+          "provider_name": "HBO Max Amazon Channel",
+          "display_priority": 16
+        },
+        {
+          "logo_path": "/skypuy7SXuugIQeYg0IglmzoKaS.png",
+          "provider_id": 1899,
+          "provider_name": "HBO Max",
+          "display_priority": 176
+        }
+      ],
+      "buy": [
+        {
+          "logo_path": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png",
+          "provider_id": 2,
+          "provider_name": "Apple TV Store",
+          "display_priority": 7
+        },
+        {
+          "logo_path": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png",
+          "provider_id": 10,
+          "provider_name": "Amazon Video",
+          "display_priority": 11
+        },
+        {
+          "logo_path": "/nNkZ1JKe6vNhzti14KiKEUWHE6H.png",
+          "provider_id": 130,
+          "provider_name": "Sky Store",
+          "display_priority": 21
+        }
+      ]
+    },
+    "IL": {
+      "link": "https://www.themoviedb.org/tv/1399-game-of-thrones/watch?locale=IL",
+      "flatrate": [
+        {
+          "logo_path": "/skypuy7SXuugIQeYg0IglmzoKaS.png",
+          "provider_id": 1899,
+          "provider_name": "HBO Max",
+          "display_priority": 37
+        }
+      ]
+    },
+    "US": {
+      "link": "https://www.themoviedb.org/tv/1399-game-of-thrones/watch?locale=US",
+      "buy": [
+        {
+          "logo_path": "/jn6TLbtaTZntTRX9UYucHJvpQx1.png",
+          "provider_id": 10,
+          "provider_name": "Amazon Video",
+          "display_priority": 12
+        },
+        {
+          "logo_path": "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png",
+          "provider_id": 2,
+          "provider_name": "Apple TV Store",
+          "display_priority": 13
+        },
+        {
+          "logo_path": "/aZRENwYILujqs0RVOZutTh0BVGV.png",
+          "provider_id": 3,
+          "provider_name": "Google Play Movies",
+          "display_priority": 26
+        },
+        {
+          "logo_path": "/wpOt6x0dRxTrIzuBosto4LGd7E9.png",
+          "provider_id": 7,
+          "provider_name": "Fandango At Home",
+          "display_priority": 43
+        }
+      ],
+      "flatrate": [
+        {
+          "logo_path": "/64fLWeSyZ1KQZhIdvTdy4QHeWty.png",
+          "provider_id": 1825,
+          "provider_name": "HBO Max Amazon Channel",
+          "display_priority": 16
+        },
+        {
+          "logo_path": "/skypuy7SXuugIQeYg0IglmzoKaS.png",
+          "provider_id": 1899,
+          "provider_name": "HBO Max",
+          "display_priority": 156
+        }
+      ]
+    }
+  }
+}

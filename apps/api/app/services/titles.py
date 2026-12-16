@@ -63,7 +63,7 @@ def group_offers(tmdb: TmdbClient, country_data: dict[str, Any] | None) -> Offer
                 p["provider_id"],
                 Offer(
                     provider_id=p["provider_id"],
-                    name=p["provider_name"],
+                    name=p["provider_name"].strip(),
                     logo_url=tmdb.image_url(p.get("logo_path"), "w92"),
                     display_priority=p.get("display_priority", 999),
                 ),
@@ -102,8 +102,10 @@ def _build(
     if is_movie:
         runtime = details.get("runtime") or None
     else:
+        # episode_run_time is often empty now; fall back to the latest episode's runtime.
         run_times = details.get("episode_run_time") or []
-        runtime = run_times[0] if run_times else None
+        last_episode = details.get("last_episode_to_air") or {}
+        runtime = run_times[0] if run_times else (last_episode.get("runtime") or None)
 
     return TitleResponse(
         id=details["id"],

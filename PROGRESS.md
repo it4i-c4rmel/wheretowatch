@@ -4,16 +4,16 @@ Read with `PLAN.md`. Update after every milestone: tick tasks, log decisions, re
 
 ## Current status
 
-- **Phase:** 1 — Backend core: code complete, live TMDB check pending
+- **Phase:** 1 — Backend core ✅ done; next is Phase 2 (frontend shell + i18n)
 - **Last updated:** 2026-12-16
-- **Blockers:** `TMDB_API_READ_TOKEN` is empty in `.env`. Without it the data endpoints return 503 `provider_not_configured` (by design). Needed for the live check and to re-record fixtures.
+- **Blockers:** none. TMDB token is in `.env` (personal, non-commercial developer key).
 
 ## Roadmap
 
 | Phase | Status |
 |---|---|
 | 0. Foundations | ✅ Done (2026-12-16) |
-| 1. Backend core | 🔄 Code done; live TMDB check pending |
+| 1. Backend core | ✅ Done (2026-12-16) |
 | 2. Frontend shell + i18n | ⏳ |
 | 3. Core experience | ⏳ |
 | 4. Links layer | ⏳ |
@@ -30,7 +30,7 @@ Read with `PLAN.md`. Update after every milestone: tick tasks, log decisions, re
 - [x] `.env.example`, `.gitignore`, `.gitattributes` (LF), `.editorconfig`, CI workflow, README
 - [x] Verified: `docker compose up --build` → all 4 services up; web shows "API online"; API reaches Postgres and Redis by service name
 
-## Phase 1 — Backend core 🔄
+## Phase 1 — Backend core ✅
 
 - [x] Country registry `app/config/countries.yaml` (IL, US, GB) validated on startup; `default` US, `locale_defaults` he → IL
 - [x] TMDB client: bearer auth, 5 s timeout, 2 retries on 429/5xx/network errors (honors Retry-After ≤ 2 s), typed errors; image downloads never send the token
@@ -40,9 +40,10 @@ Read with `PLAN.md`. Update after every milestone: tick tasks, log decisions, re
 - [x] `GET /v1/countries` (names from TMDB regions, localized; falls back to codes if TMDB is down) and `GET /v1/geo` (CF / Vercel / CloudFront headers)
 - [x] Poster palette: Pillow median-cut, 3 distinct dominant colors, cached 30 days, best effort
 - [x] Rate limit: 120/min per client on `/v1/*`, Redis fixed window, hashed IP keys, fails open, `Retry-After` + `X-RateLimit-*` headers
-- [x] 74 tests (unit + endpoint) on fakeredis and a mock TMDB transport; ruff clean; verified in Docker against real Redis
-- [ ] Live check with a real TMDB token (search "Inception" / "הסנדק", titles for IL/US/GB)
-- [ ] Replace hand-written fixtures in `tests/fixtures/` with recorded TMDB responses
+- [x] 82 tests (unit, endpoint, contract) on fakeredis and a mock TMDB transport; ruff clean; verified in Docker against real Redis
+- [x] Live check against real TMDB: "Inception" and "הסנדק" searches, Inception offers for IL/US/GB, Hebrew title page, Game of Thrones, localized countries, 404 for unknown titles
+- [x] Real TMDB responses recorded in `tests/fixtures/recorded/` (`scripts/record_fixtures.py`) with contract tests; hand-written scenario fixtures kept for edge cases
+- [x] Fixed from live data: TV runtime falls back to the last episode (TMDB's `episode_run_time` is often empty); provider names trimmed
 
 ## Decisions
 
@@ -61,9 +62,11 @@ Read with `PLAN.md`. Update after every milestone: tick tasks, log decisions, re
 | 2026-12-16 | `available_in` and `/countries` only ever list enabled countries | Keeps the MVP's IL/US/GB scope consistent everywhere |
 | 2026-12-16 | Stampede protection via a short Redis lock (waiters poll up to 3 s, then fetch themselves) | Matches PLAN; never blocks a request for long |
 | 2026-12-16 | Validation errors keep FastAPI's 422 `detail` shape; upstream errors use `{"error": {code, message}}` | Standard tooling understands 422; the web app translates upstream errors by code |
+| 2026-12-16 | TMDB key registered as personal / non-commercial (free developer plan) | Owner's choice; a revenue-generating launch needs TMDB's commercial license first (Phase 7) |
+| 2026-12-16 | Two fixture sets: hand-written scenarios + recorded real responses | Scenarios test edge cases deliberately; recordings catch drift from TMDB's real shapes |
 
 ## Next steps
 
-1. Add `TMDB_API_READ_TOKEN` to `.env`, then run the live checks (search "Inception" and "הסנדק"; `/v1/titles/movie/27205` for IL, US, GB; `/v1/countries?lang=he`) and re-record the fixtures.
-2. Phase 2: `next-intl` locale routing (`/en`, `/he`), RTL/LTR, design tokens, fonts, logical-property lint, OpenAPI type generation.
+1. Later polish (Phase 4/6), seen in live data: GB lists channel variants as separate streams ("Netflix Standard with Ads", "HBO Max Amazon Channel"), which could be collapsed; posters with black borders put `#000000` in the palette, which could be skipped for ambient colors.
+2. **Up next — Phase 2:** `next-intl` locale routing (`/en`, `/he`), RTL/LTR, design tokens, fonts, logical-property lint, OpenAPI type generation.
 3. Phase 3 note: the Next.js `/api` rewrite does not forward the client IP (`X-Forwarded-For`), so all web traffic currently shares one rate-limit bucket. Forward it from `proxy.ts` (and keep `FORWARDED_ALLOW_IPS` limited to the proxy in production).

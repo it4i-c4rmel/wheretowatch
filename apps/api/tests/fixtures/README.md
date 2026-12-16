@@ -1,7 +1,13 @@
 # TMDB fixtures
 
-JSON in the shape of TMDB API v3 responses, trimmed to the fields the API reads.
+Two kinds, both in the shape of TMDB API v3 responses:
 
-These were **hand-written** (no TMDB token was available yet) and should be replaced
-with recorded responses once `TMDB_API_READ_TOKEN` is set; keep the file names.
+- **Top level (`*.json`)**: hand-written *scenario* fixtures, trimmed to the fields the
+  API reads. They set up specific cases on purpose (a non-enabled country with offers,
+  the same provider under `free` and `ads`, a missing Hebrew synopsis). Edit them freely.
+- **`recorded/`**: real responses captured from TMDB by `scripts/record_fixtures.py`
+  (watch providers trimmed to IL, US, GB, DE). `test_recorded_contract.py` runs them
+  through the API to catch drift from TMDB's real shapes. Don't edit by hand; re-record
+  and review the diff.
+
 Naming: `<endpoint>_<id>_<language>.json`.
