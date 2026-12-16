@@ -61,7 +61,7 @@
     "noneBody": "It isn't streaming, for rent or to buy there at the moment.",
     "elsewhere": "Available in",
     "nowhere": "We couldn't find it on any service in the countries we cover yet.",
-    "attribution": "Availability data from <justwatch>JustWatch</justwatch> via <tmdb>TMDB</tmdb>, plus the catalogs of Israeli services (FreeTV, Lev, Cinematheque), updated daily."
+    "attribution": "Availability data from <justwatch>JustWatch</justwatch> via <tmdb>TMDB</tmdb>, plus the catalogs of Israeli services (FreeTV, Lev, Cinematheque, Cellcom tv+), updated daily."
   },
   "MyServices": {
     "button": "My services",

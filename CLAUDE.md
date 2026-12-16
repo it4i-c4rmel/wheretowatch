@@ -1,6 +1,6 @@
 # WhereToWatch — guide for Claude
 
-A mobile-first web app. A user searches a movie or TV show, picks a country, and sees every service where it can be streamed, rented, bought or watched free there. The focus is **Israel**: besides TMDB's data, the app keeps its own catalog of Israeli services (FreeTV, Lev VOD, Cinematheque VOD, a Disney+ estimate; more coming). English (LTR) and Hebrew (RTL). Visitors can mark "My services" to see theirs first. Anonymous usage analytics (planned, Phase 5) will feed trending dashboards.
+A mobile-first web app. A user searches a movie or TV show, picks a country, and sees every service where it can be streamed, rented, bought or watched free there. The focus is **Israel**: besides TMDB's data, the app keeps its own catalog of Israeli services (FreeTV, Lev VOD, Cinematheque VOD, Cellcom tv+ (partial), a Disney+ estimate). English (LTR) and Hebrew (RTL). Visitors can mark "My services" to see theirs first. Anonymous usage analytics (planned, Phase 5) will feed trending dashboards.
 
 The owner is not a developer: explain choices in plain language, give PowerShell commands they can run, and ask before anything outward-facing (accounts, purchases, sign-ups, legal/terms questions).
 
@@ -23,7 +23,7 @@ The owner is not a developer: explain choices in plain language, give PowerShell
 - **Hebrew search:** if a query contains Hebrew characters, search TMDB with `he-IL`; otherwise use the UI locale's TMDB language. Normalize queries (NFKC, lowercase, collapse whitespace, strip niqqud) for cache keys and analytics.
 - **Caching:** Redis, keys and TTLs as in `PLAN.md` §2. One TMDB watch-providers call covers every country, so cache per title, not per country. If Redis is down, the API still serves, uncached.
 - **Provider links go only to the service itself** (its page for the title, from our catalog). Never link to TMDB or JustWatch pages.
-- **Israeli catalog:** sources in `app/catalog/sources/` sync public catalogs into Postgres; the matcher links them to TMDB ids. Sources respect `robots.txt` (no headless browsers, no logins, never a subscriber account) and fetch only through `app/clients/polite_http.py` (or TMDB). Inferred availability (Disney+) is an `estimated` source, always labeled "likely" in the UI. Catalog reads fail open. Match fixes made by hand (`review`) are `match_status = manual`, which the matcher and syncs never change.
+- **Israeli catalog:** sources in `app/catalog/sources/` sync public catalogs into Postgres; the matcher links them to TMDB ids. Sources respect `robots.txt` (no headless browsers, no logins, never a subscriber account) and fetch only through `app/clients/polite_http.py` (or TMDB). Inferred availability (Disney+) is an `estimated` source, always labeled "likely" in the UI. A title a source tags `extra.documentary` only matches a TMDB documentary. Catalog reads fail open. Match fixes made by hand (`review`) are `match_status = manual`, which the matcher and syncs never change.
 - **Nightly sync:** the `catalog-sync` Compose service runs `python -m app.catalog schedule` (04:30 Asia/Jerusalem, catch-up on start, Saturdays retry unmatched). A new source only needs registering in `app/catalog/sources/__init__.py` (`SOURCES`) to be synced nightly.
 - **Analytics (Phase 5, not built yet) writes never block a response** (background tasks). No raw IPs stored; visitors are anonymous IDs.
 - **Pages load data through `src/lib/api/server.ts`** (forwards the visitor's IP and geo headers); the browser calls `/api/*`. Show API errors by their `code` using `Errors.<code>` messages.
@@ -51,7 +51,7 @@ apps/api/
   app/core/                config (Settings), countries (registry), i18n (locales, Hebrew text),
                            cache (Redis, fail-open), deps, errors, rate_limit
   app/clients/             tmdb.py (only place that talks to TMDB), polite_http.py (catalog syncs)
-  app/catalog/             Israeli catalog: base (SourceInfo, CatalogEntry), sources/ (freetv, lev, cinematheque, disney_plus),
+  app/catalog/             Israeli catalog: base (SourceInfo, CatalogEntry), sources/ (freetv, lev, cinematheque, cellcom, disney_plus),
                            runner (sync), matcher (TMDB ids), review (manual fixes), repository, scheduler, __main__ (CLI)
   app/db/                  SQLAlchemy models + async session;  migrations/ (Alembic)
   app/services/            business logic: search, titles (TMDB + catalog merge), countries (+ geo), providers (/v1/services), palette

@@ -25,6 +25,8 @@ MIN_MARGIN = 0.06
 # A tie is settled by the one contender whose titles agree with both the source's
 # Hebrew and its English name at least this closely (see `agrees_in_both`).
 BOTH_LANGUAGES_SIMILARITY = 0.95
+# TMDB's "Documentary" genre (the same id for films and series).
+DOCUMENTARY_GENRE = 99
 
 
 @dataclass(frozen=True)
@@ -33,6 +35,7 @@ class Candidate:
     titles: tuple[str, ...]
     year: int | None
     popularity: float
+    genres: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -90,6 +93,20 @@ def agrees_in_both(names: list[str], candidate: Candidate) -> bool:
     )
 
 
+def wants_documentary(item: Any) -> bool:
+    """A source marks a title it lists as a documentary (`extra["documentary"]`)."""
+    extra = getattr(item, "extra", None)
+    return bool(isinstance(extra, dict) and extra.get("documentary"))
+
+
+def eligible(candidates: list[Candidate], documentary: bool = False) -> list[Candidate]:
+    """A documentary may only become a TMDB documentary: small documentaries often share
+    a name with a well-known feature film, and without a year nothing else tells them apart."""
+    if not documentary:
+        return candidates
+    return [c for c in candidates if DOCUMENTARY_GENRE in c.genres]
+
+
 def rank(
     names: list[str],
     year: int | None,
@@ -109,7 +126,10 @@ def choose(
     year: int | None,
     candidates: list[Candidate],
     media_type: MediaType = "movie",
+    *,
+    documentary: bool = False,
 ) -> MatchResult:
+    candidates = eligible(candidates, documentary)
     if not names or not candidates:
         return MatchResult(None, 0.0)
     ranked = rank(names, year, candidates, media_type)
@@ -145,12 +165,14 @@ def parse_candidates(media_type: MediaType, payload: dict[str, Any]) -> list[Can
         if not isinstance(r, dict) or not isinstance(r.get("id"), int):
             continue
         titles = tuple(t for t in (r.get(title_key), r.get(original_key)) if t)
+        genres = r.get("genre_ids") or []
         out.append(
             Candidate(
                 tmdb_id=r["id"],
                 titles=titles,
                 year=_year(r.get(date_key)),
                 popularity=float(r.get("popularity") or 0),
+                genres=tuple(g for g in genres if isinstance(g, int)),
             )
         )
     return out
@@ -178,6 +200,7 @@ async def search_candidates(
                 tuple(dict.fromkeys(titles)),
                 candidate.year,
                 candidate.popularity,
+                candidate.genres or (known.genres if known else ()),
             )
     return list(candidates.values())
 
@@ -188,11 +211,13 @@ async def find_match(
     title_he: str | None,
     title_en: str | None,
     year: int | None,
+    *,
+    documentary: bool = False,
 ) -> MatchResult:
     """Search TMDB in each language we have a title in, then pick the best candidate."""
     candidates = await search_candidates(tmdb, media_type, title_he, title_en)
     names = [n for n in (title_he, title_en) if n]
-    return choose(names, year, candidates, media_type)
+    return choose(names, year, candidates, media_type, documentary=documentary)
 
 
 async def match_many(
@@ -205,7 +230,12 @@ async def match_many(
         async with semaphore:
             try:
                 result = await find_match(
-                    tmdb, item.media_type, item.title_he, item.title_en, item.year
+                    tmdb,
+                    item.media_type,
+                    item.title_he,
+                    item.title_en,
+                    item.year,
+                    documentary=wants_documentary(item),
                 )
             except TmdbError:
                 logger.warning("TMDB failed while matching %s", item.external_id, exc_info=True)

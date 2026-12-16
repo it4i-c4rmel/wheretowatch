@@ -13,4 +13,4 @@ Two kinds, both in the shape of TMDB API v3 responses:
 Naming: `<endpoint>_<id>_<language>.json`.
 
 Catalog sources' saved pages live here too, trimmed to the shapes their parsers must
-handle (e.g. `cinematheque_vod.html`, from the Cinematheque's public `/vod/` page).
+handle (e.g. `cinematheque_vod.html`, from the Cinematheque's public `/vod/` page; `cellcom_tv_page.json` and `cellcom_tv_rail_items.json`, trimmed from Cellcom tv+'s public showcase APIs).

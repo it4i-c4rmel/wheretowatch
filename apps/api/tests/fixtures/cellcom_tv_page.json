@@ -1,0 +1,48 @@
+{
+ "contentLink": {
+  "id": 1158,
+  "workId": 0,
+  "guidValue": "07b59294-ac64-456f-83a9-bcca9e67afde",
+  "providerName": null,
+  "url": "/production/Private/cellcomtv/content/",
+  "expanded": null
+ },
+ "name": "עולם התוכן",
+ "mainContentArea": {
+  "expandedValue": [
+   {
+    "name": "סרטים",
+    "categoryId": {
+     "value": "ASSETS_353923",
+     "propertyDataType": "PropertyLongString"
+    },
+    "categoryName": {
+     "value": "סרטים",
+     "propertyDataType": "PropertyLongString"
+    }
+   },
+   {
+    "name": "סדרות חדשות",
+    "categoryId": {
+     "value": "ASSETS_368019",
+     "propertyDataType": "PropertyLongString"
+    },
+    "categoryName": {
+     "value": "סדרות חדשות",
+     "propertyDataType": "PropertyLongString"
+    }
+   },
+   {
+    "name": "דוקו",
+    "categoryId": {
+     "value": "ASSETS_353949",
+     "propertyDataType": "PropertyLongString"
+    },
+    "categoryName": {
+     "value": "דוקו",
+     "propertyDataType": "PropertyLongString"
+    }
+   }
+  ]
+ }
+}

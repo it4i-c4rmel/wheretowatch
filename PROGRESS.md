@@ -4,12 +4,12 @@ Read with `PLAN.md` (architecture). Update after every milestone: tick tasks, lo
 
 ## Current status
 
-- **Phase:** 4d — More Israeli sources, in progress: Cinematheque VOD ✅, matcher review ✅, two-language tie-break ✅. Next: **partial Israeli sources** (see Next steps 1).
-- **Last updated:** 2026-12-16 (latest commit: `63e7839`)
+- **Phase:** 4d — More Israeli sources: Cinematheque VOD ✅, matcher review ✅, two-language tie-break ✅, Cellcom tv+ ✅ (yes/Sting+ block our client). Only the Disney+ tuning is left, and it waits on the owner. Next: **Phase 5 analytics** (Next steps 1).
+- **Last updated:** 2026-12-16 (latest commit: "Add Cellcom tv+ as a partial Israeli catalog source")
 - **Waiting on the owner:** Disney+ checklist results (`docs/disney-plus-israel-checklist.md`).
 - **Blockers:** none. TMDB token is in `.env` (personal, non-commercial developer key; never print or commit it).
 - **New session?** Paste `docs/next-session-prompt.md` (keep it current when the workflow changes).
-- **Tests:** API 130 · web 74, all green; lint, typecheck, format and build clean.
+- **Tests:** API 137 · web 74, all green; lint, typecheck, format and build clean.
 
 ### Live data (local Docker Postgres, 2026-12-16)
 | Source | Active items | Matched | Manual (by hand) | Unmatched |
@@ -17,11 +17,12 @@ Read with `PLAN.md` (architecture). Update after every milestone: tick tasks, lo
 | `freetv` | 6,043 | 1,473 | 3 | 4,567 (mostly clips, news and episodes, not TMDB titles) |
 | `lev_vod` | 368 | 353 | 0 | 15 (9 genuine ties, e.g. the Hebrew title matches one film and the English another) |
 | `cinematheque_vod` | 93 | 76 | 6 (5 set, 1 "not a title") | 11 (lectures, very local titles) |
+| `cellcom_tv` (partial) | 735 | 328 | 3 (set) | 404 (mostly small documentaries and ties; no years to tell them apart) |
 | `disney_plus` (estimate) | 851 | 851 | — | — |
 
-Review backlog (`review list` / `review list --ties`): doubtful matches freetv 233 (almost all without a year), lev 6, cinematheque 2; close calls freetv 45, lev 9. Manual decisions live only in this database (see Next steps 6).
+Review backlog (`review list` / `review list --ties`): doubtful matches freetv 233 (almost all without a year), lev 6, cinematheque 2, cellcom_tv 328 (every one is without a year; all checked by hand on 2026-12-16, so only new ones need a look); close calls freetv 45, lev 9, cellcom_tv 35. Manual decisions live only in this database (see Next steps 6).
 
-Good titles for manual checks: *Tatami* `movie/1084066` (FreeTV + Cinematheque ₪19.90 in IL, no TMDB IL offers), *The King's Speech* `movie/45269` (Apple TV + Lev VOD ₪19.90), *Everybody Loves Touda* `movie/1246211` (Cinematheque, Free: priced ₪0 as a pre-premiere), *Love* `movie/1228685` (Cinematheque, linked by hand), *Moonlight* `movie/376867` (Lev, matched by the two-language tie-break), *Turning Red* (Disney+ "likely" card), Shtisel in GB (empty state).
+Good titles for manual checks: *Tatami* `movie/1084066` (FreeTV + Cinematheque ₪19.90 in IL, no TMDB IL offers), *The King's Speech* `movie/45269` (Apple TV + Lev VOD ₪19.90), *Everybody Loves Touda* `movie/1246211` (Cinematheque, Free: priced ₪0 as a pre-premiere), *Love* `movie/1228685` (Cinematheque, linked by hand), *Moonlight* `movie/376867` (Lev, matched by the two-language tie-break; Cellcom tv+ under Stream), *Bluey* `tv/82728` (Cellcom tv+ is its only IL service), *Turning Red* (Disney+ "likely" card), Shtisel in GB (empty state).
 
 ## Roadmap
 
@@ -34,7 +35,7 @@ Good titles for manual checks: *Tatami* `movie/1084066` (FreeTV + Cinematheque �
 | 4. Israeli catalog (replaces "Links layer") | ✅ Done (2026-12-16): FreeTV, Lev VOD, Disney+ estimate |
 | 4b. My services | ✅ Done (2026-12-16) |
 | 4c. Nightly catalog sync | ✅ Done (2026-12-16) |
-| 4d. More Israeli sources + matcher review | 🔄 In progress: Cinematheque VOD ✅ |
+| 4d. More Israeli sources + matcher review | 🔄 Cinematheque VOD ✅, review CLI ✅, Cellcom tv+ ✅; Disney+ tuning waits on the owner |
 | 5. Analytics | ⏳ |
 | 6. Polish | ⏳ |
 | 7. Launch | ⏳ |
@@ -142,7 +143,13 @@ Why: TMDB/JustWatch lists 35 providers for Israel but none of the local services
 - [x] Re-matched for real (`match --retry-unmatched`, 18 s): 44 new Lev matches, all 44 checked by hand against TMDB and all correct (*The Artist*, *Moonlight*, *Arrival*, *Past Lives*, *Aftersun*, *Cold War*...; year-off ones like *Disobedience* and *Asia* are festival vs release years); Lev matched 309 → 353, close calls 53 → 9
 - [x] Tests: API 130 (2 new: ties settled by both languages incl. *The Artist*, *Amy*, *Julieta*; ties kept with one language (*Redress*), two agreeing candidates, or a weak agreeing candidate); 3 mutations caught
 - [x] Verified in Docker + browser: *Moonlight* (he, 375 px) and *Past Lives* (en, desktop) now show Lev VOD ₪19.90; no console errors
-- [ ] Partial sources for Sting+/yes, Cellcom (Next steps 1)
+- [x] **Researched partial sources (2026-12-16):** `yes.co.il` and `stingtv.co.il` answer our honest client with 403, even for robots.txt: they block non-browser clients, so we stop there (same as Kan / Reshet 13). Cellcom's robots.txt allows its TV pages, and its showcase is open
+- [x] **Cellcom tv+** (`cellcom_tv`, stream, `partial`): the showcase page "כל התוכן כל הזמן" is a JavaScript app; its public content API (`contentepi.cellcom.co.il`, no robots.txt) names the 7 rails (films, new series, Disney, kids' series, dubbed films, docs, binge series) and a public catalog API (`digital-api.cellcom.co.il/api/TvContent/<rail>/0/<size>/<page>`, no robots.txt) lists each rail (page 0 is a 30-title preview; pages 1.. hold the rail). ~30 requests per sync. Hebrew titles only, no year, price or per-title page (a title opens a pop-up), so cards have no link. "- מדובב" (dubbed) is stripped from titles; descriptions are kept (trimmed) for the review CLI
+- [x] Real sync: 735 titles (589 films, 146 series). First match: 345; checked all by hand: 329 right, 16 wrong, **all 16 in the docs rail** (small documentaries named like well-known features: "שלוש עשרה" → *13* (2010), "לימבו" → *Limbo* (2020)...)
+- [x] **Documentary rule** in the matcher: a source can tag a title `extra.documentary`; it may then only match a TMDB documentary (genre 99, from the search results' `genre_ids`). Cellcom tags the docs rail. Re-matched: docs went from 25 matches (16 wrong) to 8, all right (*Intelligence Rising* is new); `review set` fixed 3 by hand (*In the Name of the Father*, which the description identifies; *Clarkson's Farm* and the TMZ Reiner special, which TMDB doesn't file as documentaries). Result: 328 matched + 3 manual, all checked
+- [x] Attribution names Cellcom tv+ (en + he)
+- [x] Tests: API 137 (7 new: rail discovery, entries incl. dubbed/series/inactive, unknown shapes, paging without the preview page + de-duplication + docs tag, documentary rule, genres parsed, `match_pending` keeps docs to docs); 5 mutations caught
+- [x] Verified in Docker + browser: *Moonlight* (he, 375 px) shows "סלקום tv+ · קטלוג חלקי" under Stream (no link) and Lev under Rent; *Bluey* (en, desktop) shows Cellcom tv+ as its only IL service; the My services picker leads with Cellcom tv+ (after the browser's 1-hour cache of the list expires); no console errors
 
 ## Decisions
 
@@ -205,14 +212,18 @@ Why: TMDB/JustWatch lists 35 providers for Israel but none of the local services
 | 2026-12-16 | No automatic "exact year beats one year off" rule | *Redress* (Cinematheque 2024, TMDB 2025) would have gone to the wrong film; close calls stay for a person, or for the two-language rule below |
 | 2026-12-16 | A tie is settled by the one candidate that matches the source's Hebrew **and** English titles; no popularity or exact-year tie-break | Two independent names agreeing is strong evidence (44/44 new matches correct); popularity or "exact year wins" would have picked *The Fix* over *Redress* |
 | 2026-12-16 | No English titles for Cinematheque (would need one more request per film) | Hebrew title + year already matched 82%, all correct; the misses are ties that an English title wouldn't settle |
+| 2026-12-16 | yes / Sting+ not synced | Their sites answer our honest User-Agent with 403 even for robots.txt; we don't disguise the client |
+| 2026-12-16 | Cellcom tv+ is a `partial` stream source from its public showcase, rails discovered from the page | It's the only open, permitted Cellcom data; discovering rails means new ones sync without a code change |
+| 2026-12-16 | Cellcom cards have no link | The showcase has no page per title (a pop-up), and linking every card to a page of 700 titles doesn't help the visitor |
+| 2026-12-16 | A source's documentary may only match a TMDB documentary | Without a year, 16 of 25 Cellcom documentary matches were same-named feature films; the rule removes them and costs only titles TMDB doesn't file as documentaries (fixed by hand) |
 
 ## Next steps
 
 In order. Each is one milestone: build, test, verify in Docker + browser, update this file, commit.
 
-1. **More Israeli sources:** partial sources for Sting+/yes and Cellcom's public showcase (label `partial`) — research robots.txt and public endpoints first. HOT/Partner are behind logins: manual curation, user reports or a partnership. Kan/Reshet 13 block non-browser clients: ask them, or skip.
+1. **Phase 5 analytics** as in PLAN §3 (no "My services" collection without a new decision).
 2. **Disney+ estimate (waiting on the owner):** when `docs/disney-plus-israel-checklist.md` comes back filled in: Part A mostly yes → keep; Part B mostly yes → loosen (e.g. 4 of 5 countries); Part A many no's (e.g. Sony's Marvel films) → tighten the company list or drop the estimate. Record the result and decision here.
-3. **Later product options:** flag titles on the visitor's services in search results (needs a light batch availability endpoint); group TMDB channel variants ("Netflix Standard with Ads", "… Amazon Channel") under their parent service in the picker and on cards.
-4. **Phase 5 analytics** as in PLAN §3 (no "My services" collection without a new decision).
+3. **Other Israeli services:** none left that we can sync. yes/Sting+, Kan and Reshet 13 block non-browser clients; HOT and Partner are behind logins. Options are the owner's: ask them for a feed or permission, user reports, or a partnership. Optional cleanup: Cellcom's 35 close calls (`review list --ties --source cellcom_tv`).
+4. **Later product options:** flag titles on the visitor's services in search results (needs a light batch availability endpoint); group TMDB channel variants ("Netflix Standard with Ads", "… Amazon Channel") under their parent service in the picker and on cards.
 5. **Phase 6 polish:** motion and transitions, PWA, OG images, a11y audit, Lighthouse; English copy says "in United Kingdom" (TMDB names have no article) — rephrase; send each page only its message namespaces. **Playwright E2E** (en + he, mobile + desktop) isn't set up yet; flows are verified by hand. Add it before Phase 7.
 6. **Phase 7 (deploy):** manual match decisions (`match_status = manual`) live only in the local database: add a `review export` / `import` (or copy the rows) before moving to a hosted Postgres. the visitor IP is only trustworthy behind a platform that overwrites `X-Forwarded-For` (Vercel, Cloudflare); keep `FORWARDED_ALLOW_IPS` limited to the web tier. Deploy `catalog-sync` next to the API. TMDB's commercial license is needed before any revenue.

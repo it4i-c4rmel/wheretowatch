@@ -1,6 +1,6 @@
 # WhereToWatch
 
-Find where to stream, rent or buy any movie or show, by country. Mobile-first, English and Hebrew, with a focus on Israel: besides TMDB's data it keeps its own catalog of Israeli services (FreeTV, Lev VOD, Cinematheque VOD, a Disney+ estimate), refreshed nightly.
+Find where to stream, rent or buy any movie or show, by country. Mobile-first, English and Hebrew, with a focus on Israel: besides TMDB's data it keeps its own catalog of Israeli services (FreeTV, Lev VOD, Cinematheque VOD, Cellcom tv+, a Disney+ estimate), refreshed nightly.
 
 Docs: `PLAN.md` (architecture), `PROGRESS.md` (status, decisions, next steps), `CLAUDE.md` (rules for working on the code).
 

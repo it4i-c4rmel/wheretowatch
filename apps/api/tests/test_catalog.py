@@ -3,6 +3,7 @@
 Uses an in-memory SQLite database; no network.
 """
 
+import json
 from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -24,7 +25,7 @@ from app.catalog.base import (
     SyncContext,
 )
 from app.catalog.runner import match_pending, sync_source
-from app.catalog.sources import cinematheque, disney_plus, freetv, lev
+from app.catalog.sources import cellcom, cinematheque, disney_plus, freetv, lev
 from app.clients.tmdb import TmdbClient
 from app.core.config import Settings
 from app.db.models import Base, CatalogItem, CatalogSource
@@ -144,8 +145,8 @@ async def test_a_value_the_source_skipped_is_kept(engine: AsyncEngine) -> None:
 # --- matcher -----------------------------------------------------------------------
 
 
-def cand(tmdb_id: int, *titles: str, year: int | None = None, pop: float = 1.0):
-    return matcher.Candidate(tmdb_id, titles, year, pop)
+def cand(tmdb_id: int, *titles: str, year: int | None = None, pop: float = 1.0, genres=()):
+    return matcher.Candidate(tmdb_id, titles, year, pop, tuple(genres))
 
 
 def test_exact_title_and_year_match() -> None:
@@ -195,6 +196,24 @@ def test_a_tie_stays_unmatched_without_two_languages_or_with_two_agreeing() -> N
         matcher.choose(["אהבה", "Love"], 2015, [strong, cand(7, "Love", year=2015), weak]).tmdb_id
         is None
     )
+
+
+def test_a_documentary_only_matches_a_tmdb_documentary() -> None:
+    # Cellcom's docs rail: "שלוש עשרה" is a documentary about teenagers, not *13* (2010).
+    thriller = cand(44982, "שלוש עשרה", "13", year=2010, genres=[53, 18])
+    doc = cand(900, "שלוש עשרה", "Thirteen", year=2022, genres=[matcher.DOCUMENTARY_GENRE])
+    assert matcher.choose(["שלוש עשרה"], None, [thriller]).tmdb_id == 44982  # no hint
+    assert matcher.choose(["שלוש עשרה"], None, [thriller], documentary=True).tmdb_id is None
+    assert matcher.choose(["שלוש עשרה"], None, [thriller, doc], documentary=True).tmdb_id == 900
+    assert matcher.eligible([thriller, doc]) == [thriller, doc]
+
+
+def test_candidates_carry_their_genres() -> None:
+    payload = {
+        "results": [{"id": 1, "title": "A", "genre_ids": [99, "x"]}, {"id": 2, "title": "B"}]
+    }
+    parsed = matcher.parse_candidates("movie", payload)
+    assert [c.genres for c in parsed] == [(99,), ()]
 
 
 def test_a_different_title_is_not_matched() -> None:
@@ -393,6 +412,86 @@ async def test_cinematheque_prices_free_films_and_known_prices() -> None:
     assert "130002" not in http.price_requests
 
 
+def _cellcom_items() -> list[dict[str, Any]]:
+    return json.loads((FIXTURES / "cellcom_tv_rail_items.json").read_text(encoding="utf-8"))
+
+
+def test_cellcom_finds_every_rail_on_the_showcase_page() -> None:
+    page = json.loads((FIXTURES / "cellcom_tv_page.json").read_text(encoding="utf-8"))
+    assert cellcom.parse_categories(page) == [
+        ("ASSETS_353923", "סרטים"),
+        ("ASSETS_368019", "סדרות חדשות"),
+        ("ASSETS_353949", "דוקו"),
+    ]
+    with pytest.raises(CatalogSourceError):
+        cellcom.parse_categories({"name": "a page without rails", "categoryId": {"value": "x"}})
+
+
+def test_cellcom_items_become_entries() -> None:
+    entries = {e.title_he: e for e in map(cellcom.to_entry, _cellcom_items()) if e}
+
+    piaf = entries["אדית פיאף - החיים בוורוד"]  # a dash inside the title stays
+    assert (piaf.external_id, piaf.media_type, piaf.offer_type) == ("1097283", "movie", "stream")
+    assert (piaf.year, piaf.url, piaf.price_minor) == (None, None, None)
+    assert piaf.extra["dubbed"] is False and "מריון קוטיאר" in piaf.extra["description"]
+    assert entries["בלואי"].media_type == "tv" and entries["רומן כפול"].media_type == "tv"
+    minions = entries["המיניונים"]  # "- מדובב" (dubbed) is not part of the title
+    assert minions.external_id == "4738804" and minions.extra["dubbed"] is True
+    assert "ספיישל האלווין: פיניאס ופרב 6: ליל חליפות הקנדיס החיות" in entries  # trimmed
+    assert cellcom.to_entry({**_cellcom_items()[0], "typeDescription": "Episode"}) is None
+    assert cellcom.to_entry({**_cellcom_items()[0], "status": False}) is None
+
+
+def test_cellcom_rejects_an_unknown_shape() -> None:
+    with pytest.raises(CatalogSourceError):
+        cellcom.parse_rail({"Header": {"ReturnCode": 0}})
+    assert cellcom.parse_rail({"Body": {"listTv": None, "nextPageIndex": -1}}) == ([], True)
+
+
+class FakeCellcomHttp:
+    """Films over two pages (page 0 is only a preview), series and docs on one each."""
+
+    def __init__(self) -> None:
+        items = _cellcom_items()
+        films = [i for i in items if i["typeDescription"] == "Movie"]
+        series = [i for i in items if i["typeDescription"] == "Series"]
+        self.rails = {
+            ("ASSETS_353923", 0): (films[:1], 1),  # the preview: never read
+            ("ASSETS_353923", 1): (films[:2], 2),
+            ("ASSETS_353923", 2): (films[2:], -1),
+            ("ASSETS_368019", 1): ([*series, films[0]], -1),  # a title in two rails
+            ("ASSETS_353949", 1): (films[1:2], -1),  # also in the docs rail
+        }
+        self.requests: list[str] = []
+
+    async def get(self, url: str, params: dict[str, Any] | None = None) -> httpx2.Response:
+        raise AssertionError("Cellcom only reads JSON")
+
+    async def get_json(self, url: str, params: dict[str, Any] | None = None) -> Any:
+        self.requests.append(url)
+        if url == cellcom.PAGE_URL:
+            return json.loads((FIXTURES / "cellcom_tv_page.json").read_text(encoding="utf-8"))
+        category, _, size, page = url.rsplit("/", 4)[1:]
+        assert size == str(cellcom.PAGE_SIZE)
+        items, next_page = self.rails[(category, int(page))]
+        return {"Body": {"listTv": items, "totalCount": 9, "nextPageIndex": next_page}}
+
+
+@pytest.mark.anyio
+async def test_cellcom_reads_every_page_of_every_rail_once() -> None:
+    http = FakeCellcomHttp()
+    entries = await cellcom.CellcomTv().fetch(SyncContext(http=http))
+
+    ids = [e.external_id for e in entries]
+    assert sorted(ids) == sorted(str(i["id"]) for i in _cellcom_items())
+    assert len(ids) == len(set(ids))  # the title in two rails is listed once
+    assert not any(url.endswith("/0") for url in http.requests)  # no preview pages
+    assert len(http.requests) == 5  # the page + films 1, 2 + series 1 + docs 1
+    docs = [e.external_id for e in entries if e.extra.get("documentary")]
+    assert docs == [str(_cellcom_items()[1]["id"])]  # listed in films too: still a doc
+    assert cellcom.CellcomTv.info.partial and not cellcom.CellcomTv.info.estimated
+
+
 # --- title API merge ------------------------------------------------------------
 
 
@@ -512,6 +611,35 @@ async def test_match_pending_marks_items(engine: AsyncEngine, fake_tmdb: FakeTmd
         rows = {r.external_id: r for r in await session.scalars(select(CatalogItem))}
     assert (rows["1"].match_status, rows["1"].tmdb_id) == ("matched", 238)
     assert rows["2"].match_status == "unmatched"
+
+
+@pytest.mark.anyio
+async def test_match_pending_keeps_documentaries_to_documentaries(
+    engine: AsyncEngine, fake_tmdb: FakeTmdb
+) -> None:
+    sessions = make_sessionmaker(engine)
+    doc = entry(1, title_he="לימבו")
+    doc.extra = {"documentary": True}
+    async with sessions() as session:
+        await repository.upsert_source(session, INFO)
+        await repository.apply_sync(session, "demo", [doc, entry(2, title_he="לימבו")], NOW)
+        await session.commit()
+    # Only a feature film of that name exists: right for the film, wrong for the doc.
+    fake_tmdb.add(
+        "/3/search/movie",
+        json_body={"results": [{"id": 554371, "title": "לימבו", "genre_ids": [18, 35]}]},
+    )
+    tmdb = _tmdb(fake_tmdb)
+    try:
+        stats = await match_pending(sessions, tmdb)
+    finally:
+        await tmdb.aclose()
+
+    assert (stats.matched, stats.unmatched) == (1, 1)
+    async with sessions() as session:
+        rows = {r.external_id: r for r in await session.scalars(select(CatalogItem))}
+    assert rows["1"].match_status == "unmatched"
+    assert (rows["2"].match_status, rows["2"].tmdb_id) == ("matched", 554371)
 
 
 # --- Disney+ estimate ---------------------------------------------------------------

@@ -54,6 +54,7 @@ async def _ranked(tmdb: TmdbClient, item: CatalogItem) -> list[tuple[float, matc
     candidates = await matcher.search_candidates(
         tmdb, item.media_type, item.title_he, item.title_en
     )
+    candidates = matcher.eligible(candidates, matcher.wants_documentary(item))
     return matcher.rank(_names(item), item.year, candidates, item.media_type)
 
 
