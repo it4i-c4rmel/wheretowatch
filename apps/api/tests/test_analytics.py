@@ -533,3 +533,69 @@ def test_stats_without_a_database(settings: Settings, fake_tmdb: FakeTmdb) -> No
         response = client.get("/v1/stats/searches", headers={"x-admin-key": "k"})
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "stats_unavailable"
+
+
+# --- public trending row -----------------------------------------------------------
+
+
+@pytest.mark.anyio
+async def test_public_trending_needs_enough_visitors(
+    stats_api: TestClient, engine: AsyncEngine, fake_tmdb: FakeTmdb
+) -> None:
+    fake_tmdb.add("/3/movie/238", {"id": 238, "title": "The Godfather", "poster_path": "/g.jpg"})
+    now = datetime.now(UTC) - timedelta(minutes=5)
+    await seed(
+        engine,
+        # 27205: three different visitors -> shown, with year and a w342 poster
+        *[tv(now, 27205, visitor=v) for v in ("a", "b", "c")],
+        # 238: many views, but one visitor -> never on the public row
+        *[tv(now, 238, visitor="solo") for _ in range(10)],
+        # 550: three visitors but TMDB fails -> left out
+        *[tv(now, 550, visitor=v) for v in ("a", "b", "c")],
+        # 27205 in the US doesn't count for IL
+        *[tv(now, 27205, visitor=v, country="US") for v in ("x", "y", "z")],
+    )
+
+    response = stats_api.get("/v1/trending", params={"country": "IL"})  # no admin key needed
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "public, max-age=300"
+    body = response.json()
+    assert body["country"] == "IL"
+    (item,) = body["items"]
+    assert (item["id"], item["title"], item["year"]) == (27205, "Inception", 2010)
+    assert item["poster_url"].endswith(".jpg") and "/w342/" in item["poster_url"]
+    assert "score" not in item  # no numbers in public
+
+    # Admin stats still see every title.
+    admin = stats_api.get("/v1/stats/trending", params={"country": "IL"}, headers=ADMIN).json()
+    assert {i["id"] for i in admin["items"]} == {27205, 238, 550}
+
+    # Cached: a new view doesn't change the row until the cache expires.
+    await seed(engine, *[tv(now, 238, visitor=v) for v in ("p", "q")])
+    assert len(stats_api.get("/v1/trending", params={"country": "IL"}).json()["items"]) == 1
+
+
+def test_public_trending_is_empty_without_a_database(client: TestClient) -> None:
+    response = client.get("/v1/trending", params={"country": "IL", "lang": "he"})
+    assert response.status_code == 200
+    assert response.json() == {"country": "IL", "items": []}
+
+
+def test_public_trending_fails_open_when_the_database_is_down(
+    settings: Settings, fake_tmdb: FakeTmdb
+) -> None:
+    down = create_async_engine("postgresql+asyncpg://x:y@127.0.0.1:1/none")
+    app = create_app(
+        settings,
+        tmdb_transport=httpx2.MockTransport(fake_tmdb.handler),
+        redis=fakeredis.FakeAsyncRedis(),
+        db_engine=down,
+    )
+    with TestClient(app) as client:
+        response = client.get("/v1/trending", params={"country": "IL"})
+    assert response.status_code == 200 and response.json()["items"] == []
+
+
+def test_public_trending_validates_country(client: TestClient) -> None:
+    assert client.get("/v1/trending", params={"country": "FR"}).status_code == 422
+    assert client.get("/v1/trending").status_code == 422

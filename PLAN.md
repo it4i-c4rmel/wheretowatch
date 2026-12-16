@@ -87,6 +87,7 @@ Browser ──> Next.js (SSR, i18n, locale routing in proxy.ts)
 - `GET /v1/geo?lang=`: detected country and the country to preselect.
 - `GET /v1/services?country=&lang=`: services a visitor can mark as theirs: our catalog's for that country first, then TMDB's in its per-country display order (a catalog estimate TMDB also lists appears once).
 - `POST /v1/events`: anonymous usage events (§3), always 204.
+- `GET /v1/trending?country=&lang=&limit=`: public trending titles for the home page (§3).
 - `GET /v1/stats/trending`, `GET /v1/stats/searches`: admin only (`X-Admin-Key`), §3.
 - Errors: `{"error": {"code", "message"}}` with stable codes; request validation keeps FastAPI's 422 `detail`.
 
@@ -158,6 +159,7 @@ Anonymous and append-only. Privacy choices are the owner's (2026-12-16): **cooki
 - **Admin stats** (header `X-Admin-Key` = `ANALYTICS_ADMIN_KEY`; unset key → always 401; no database → 503 `stats_unavailable`), read from raw events so today counts:
   - `GET /v1/stats/trending?country=&lang=&limit=`: score = views + 3 × clicks over 72 h, weighted 1 / 0.5 / 0.25 for the last 24 h / the day before / the day before that; titles and posters from cached TMDB details (null if TMDB fails).
   - `GET /v1/stats/searches?days=&limit=`: totals, most searched queries and queries that most often found nothing (data gaps).
+- **Public trending row** (home page, "Trending in {country}"): `GET /v1/trending?country=&lang=&limit=` (public, no scores, cached 10 min in Redis as `trend:{country}:{language}:{limit}`, `Cache-Control` 5 min). Same score as the admin view, but a title needs views from **≥ 3 different visitors** (daily hashes) in the window, so no single visitor's viewing shows up; titles TMDB can't name are left out; empty without a database or on errors. The web row (`TrendingRow`, inside `HomeSearch`) gets the first country's data from the server, refetches when the pill changes, and stays hidden below 3 titles.
 - No monthly partitions for now: at this scale an `occurred_at` index and a nightly delete are enough.
 
 ---
@@ -181,7 +183,7 @@ Anonymous and append-only. Privacy choices are the owner's (2026-12-16): **cooki
 - Ambient light from a 3-colour poster palette (API) behind the title hero. **Planned (Phase 6):** crossfades, staggered card entry, shared poster transition, press states, all respecting `prefers-reduced-motion`; contrast guard.
 
 ### User flow (built)
-1. **Home:** headline, search box, the country pill (SVG flag, auto-detected) and the **My services** button.
+1. **Home:** headline, search box, the country pill (SVG flag, auto-detected) and the **My services** button; below them a "Trending in {country}" poster row (scrolls sideways; hidden until there's enough traffic).
 2. **Typing:** dropdown with up to 8 suggestions (poster, highlighted match, year, Movie/TV badge, original title); full keyboard support.
 3. **Select:** `/[locale]/title/{movie|tv}/{id}?country=IL`, SSR, shareable, with metadata.
 4. **Title page:** backdrop + poster hero, facts, tagline, overview; "Where to watch" with country and My services pickers; tabs **Stream · Rent · Buy · Free** (empty ones hidden). Provider cards show logo (or a two-letter badge), name, price ("From ₪19.90"), "Partial catalog" / dashed "Likely available" labels, and link only to the service's own page. Attribution names JustWatch/TMDB and the Israeli catalogs.

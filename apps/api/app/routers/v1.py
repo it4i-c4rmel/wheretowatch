@@ -20,6 +20,7 @@ from app.schemas.api import (
     ErrorResponse,
     EventsRequest,
     GeoResponse,
+    PublicTrendingResponse,
     SearchResponse,
     SearchStatsResponse,
     ServicesResponse,
@@ -30,7 +31,7 @@ from app.services.countries import list_countries, resolve_geo
 from app.services.events import record_events
 from app.services.providers import list_services
 from app.services.search import search_titles
-from app.services.stats import search_stats, trending
+from app.services.stats import public_trending, search_stats, trending
 from app.services.titles import get_title
 
 router = APIRouter(prefix="/v1")
@@ -128,6 +129,21 @@ async def events(
         client_ip=request.client.host if request.client else None,
     )
     return Response(status_code=204, headers={"Cache-Control": "no-store"})
+
+
+@router.get("/trending", response_model=PublicTrendingResponse, tags=["analytics"])
+async def trending_titles(
+    response: Response,
+    tmdb: TmdbDep,
+    cache: CacheDep,
+    sessions: SessionsDep,
+    lang: LocaleDep,
+    country: CountryDep,
+    limit: Annotated[int, Query(ge=1, le=20)] = 12,
+) -> PublicTrendingResponse:
+    """Titles trending in `country` (anonymous totals only), for the home page."""
+    response.headers["Cache-Control"] = "public, max-age=300"
+    return await public_trending(sessions, tmdb, cache, country, lang, limit)
 
 
 _ADMIN_ERRORS: dict[int | str, dict] = {

@@ -10,7 +10,10 @@
   "Home": {
     "eyebrow": "Your streaming guide",
     "headline": "Where to watch <em>anything</em>.",
-    "subtitle": "Search any movie or TV show to see where it's streaming, for rent or to buy in your country."
+    "subtitle": "Search any movie or TV show to see where it's streaming, for rent or to buy in your country.",
+    "trending": "Trending in {country}",
+    "trendingNote": "What visitors here looked at in the last few days",
+    "trendingPoster": "Poster for {title}"
   },
   "Search": {
     "label": "Search for a movie or TV show",

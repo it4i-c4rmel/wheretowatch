@@ -81,3 +81,15 @@ export const getTitle = cache(
     return data;
   },
 );
+
+/** The home page's trending row. A nicety: on any failure the row is just left out. */
+export const getTrending = cache(async (country: string, lang: string) => {
+  try {
+    const { data } = await (
+      await serverClient()
+    ).GET("/v1/trending", { params: { query: { country, lang } } });
+    return data ?? null;
+  } catch {
+    return null;
+  }
+});

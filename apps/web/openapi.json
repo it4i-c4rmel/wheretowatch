@@ -435,6 +435,77 @@
         }
       }
     },
+    "/v1/trending": {
+      "get": {
+        "tags": [
+          "analytics"
+        ],
+        "summary": "Trending Titles",
+        "description": "Titles trending in `country` (anonymous totals only), for the home page.",
+        "operationId": "trending_titles_v1_trending_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 20,
+              "minimum": 1,
+              "default": 12,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "UI locale: en, he",
+              "default": "en",
+              "title": "Lang"
+            },
+            "description": "UI locale: en, he"
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 2,
+              "description": "ISO 3166-1 alpha-2",
+              "title": "Country"
+            },
+            "description": "ISO 3166-1 alpha-2"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicTrendingResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/stats/trending": {
       "get": {
         "tags": [
@@ -1064,6 +1135,78 @@
           "currency"
         ],
         "title": "Price"
+      },
+      "PublicTrendingItem": {
+        "properties": {
+          "media_type": {
+            "type": "string",
+            "enum": [
+              "movie",
+              "tv"
+            ],
+            "title": "Media Type"
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          },
+          "poster_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poster Url",
+            "description": "Poster (w342) for the home page row"
+          }
+        },
+        "type": "object",
+        "required": [
+          "media_type",
+          "id",
+          "title"
+        ],
+        "title": "PublicTrendingItem"
+      },
+      "PublicTrendingResponse": {
+        "properties": {
+          "country": {
+            "type": "string",
+            "title": "Country"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PublicTrendingItem"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Most viewed titles in the country lately (views + 3 x service clicks over 72 h), each seen by at least 3 different visitors; empty when there isn't enough"
+          }
+        },
+        "type": "object",
+        "required": [
+          "country",
+          "items"
+        ],
+        "title": "PublicTrendingResponse"
       },
       "QueryCount": {
         "properties": {

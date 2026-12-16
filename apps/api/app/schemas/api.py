@@ -206,6 +206,22 @@ class TrendingResponse(BaseModel):
     items: list[TrendingItem]
 
 
+class PublicTrendingItem(BaseModel):
+    media_type: MediaTypeOut
+    id: int
+    title: str
+    year: int | None = None
+    poster_url: str | None = Field(None, description="Poster (w342) for the home page row")
+
+
+class PublicTrendingResponse(BaseModel):
+    country: str
+    items: list[PublicTrendingItem] = Field(
+        description="Most viewed titles in the country lately (views + 3 x service clicks "
+        "over 72 h), each seen by at least 3 different visitors; empty when there isn't enough"
+    )
+
+
 class QueryCount(BaseModel):
     query: str = Field(description="Normalized query text")
     language: str = Field(description="TMDB language searched, e.g. he-IL")

@@ -145,6 +145,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/trending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Trending Titles
+         * @description Titles trending in `country` (anonymous totals only), for the home page.
+         */
+        get: operations["trending_titles_v1_trending_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/stats/trending": {
         parameters: {
             query?: never;
@@ -374,6 +394,35 @@ export interface components {
             amount_minor: number;
             /** Currency */
             currency: string;
+        };
+        /** PublicTrendingItem */
+        PublicTrendingItem: {
+            /**
+             * Media Type
+             * @enum {string}
+             */
+            media_type: "movie" | "tv";
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** Year */
+            year?: number | null;
+            /**
+             * Poster Url
+             * @description Poster (w342) for the home page row
+             */
+            poster_url?: string | null;
+        };
+        /** PublicTrendingResponse */
+        PublicTrendingResponse: {
+            /** Country */
+            country: string;
+            /**
+             * Items
+             * @description Most viewed titles in the country lately (views + 3 x service clicks over 72 h), each seen by at least 3 different visitors; empty when there isn't enough
+             */
+            items: components["schemas"]["PublicTrendingItem"][];
         };
         /** QueryCount */
         QueryCount: {
@@ -939,6 +988,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trending_titles_v1_trending_get: {
+        parameters: {
+            query: {
+                limit?: number;
+                /** @description UI locale: en, he */
+                lang?: string;
+                /** @description ISO 3166-1 alpha-2 */
+                country: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicTrendingResponse"];
+                };
             };
             /** @description Validation Error */
             422: {
