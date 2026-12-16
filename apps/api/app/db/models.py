@@ -44,6 +44,9 @@ class CatalogSource(Base):
     website_url: Mapped[str] = mapped_column(String(300))
     # True when the source only exposes part of the service's catalog.
     partial: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Availability is inferred, not read from the service (shown as "likely").
+    estimated: Mapped[bool] = mapped_column(Boolean, default=False)
+    tmdb_provider_id: Mapped[int | None] = mapped_column(Integer)
     last_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_sync_ok: Mapped[bool | None] = mapped_column(Boolean)
 

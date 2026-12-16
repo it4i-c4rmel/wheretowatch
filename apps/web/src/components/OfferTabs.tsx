@@ -90,6 +90,9 @@ export function OfferTabs({ offers, kinds }: Props) {
           <ProviderCard key={offer.key} offer={offer} />
         ))}
       </div>
+      {(offers[current] ?? []).some((offer) => offer.estimated) && (
+        <p className="text-fg-subtle mt-3 text-xs">{t("estimatedNote")}</p>
+      )}
     </div>
   );
 }
@@ -117,9 +120,10 @@ function ProviderCard({ offer }: { offer: Offer }) {
       )}
       <span className="min-w-0 flex-1">
         <bdi className="line-clamp-2 font-medium">{offer.name}</bdi>
-        {(price || offer.url || offer.partial) && (
+        {(price || offer.url || offer.partial || offer.estimated) && (
           <span className="text-fg-subtle mt-0.5 flex flex-wrap items-center gap-x-2 text-xs">
             {price && <span className="text-fg-muted">{t("price", { price })}</span>}
+            {offer.estimated && <span className="text-fg-muted">{t("estimated")}</span>}
             {offer.partial && <span>{t("partial")}</span>}
             {offer.url && (
               <span className="flex items-center gap-1">
@@ -133,7 +137,9 @@ function ProviderCard({ offer }: { offer: Offer }) {
     </>
   );
 
-  const className = "glass flex min-h-[4.5rem] items-center gap-3 rounded-2xl p-3";
+  const className = `glass flex min-h-[4.5rem] items-center gap-3 rounded-2xl p-3${
+    offer.estimated ? " border-dashed!" : ""
+  }`;
   // Link only to the service itself (its page for this title), never to a listings site.
   if (!offer.url) return <div className={className}>{body}</div>;
   return (

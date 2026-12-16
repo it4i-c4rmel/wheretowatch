@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 
 from app.core.i18n import contains_hebrew
 
-from ..base import CatalogEntry, CatalogSourceError, KnownItem, PoliteClient, SourceInfo
+from ..base import CatalogEntry, CatalogSourceError, PoliteClient, SourceInfo, SyncContext
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +41,8 @@ class LevVod:
         website_url="https://ticket.lev.co.il/",
     )
 
-    async def fetch(self, http: PoliteClient, known: dict[str, KnownItem]) -> list[CatalogEntry]:
+    async def fetch(self, ctx: SyncContext) -> list[CatalogEntry]:
+        http, known = ctx.http, ctx.known
         rows = parse_listing(await http.get_json(LISTING_URL), now=datetime.now(_TZ))
         entries = []
         for row in rows:

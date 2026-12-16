@@ -103,6 +103,7 @@ describe("title helpers", () => {
       name: "X",
       display_priority: 1,
       partial: false,
+      estimated: false,
     };
     expect(nonEmptyKinds({ free: [offer], stream: [offer], rent: [] })).toEqual(["stream", "free"]);
     expect(nonEmptyKinds({})).toEqual([]);

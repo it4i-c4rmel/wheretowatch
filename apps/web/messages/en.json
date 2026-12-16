@@ -54,6 +54,8 @@
     "open": "Open on the service",
     "price": "From {price}",
     "partial": "Partial catalog",
+    "estimated": "Likely available",
+    "estimatedNote": "“Likely” means we estimate it: Disney+ doesn’t publish its Israeli catalog, so we infer it from Disney’s own titles that are on Disney+ across Europe. Check the app to be sure.",
     "opensNewTab": "(opens in a new tab)",
     "noneTitle": "Not available in {country} right now",
     "noneBody": "It isn't streaming, for rent or to buy there at the moment.",

@@ -19,8 +19,9 @@ logger = logging.getLogger(__name__)
 
 # TMDB offer type -> our group. "ads" (free with ads) is shown under "free".
 _OFFER_GROUPS = {"flatrate": "stream", "rent": "rent", "buy": "buy", "free": "free", "ads": "free"}
-# Our own catalog's offers sort after TMDB's well-known services.
+# Our own catalog's offers sort after TMDB's well-known services; estimates come last.
 _CATALOG_PRIORITY = 500
+_ESTIMATE_PRIORITY = 600
 
 
 @dataclass
@@ -113,8 +114,9 @@ async def _catalog_offers(
             Offer(
                 key=f"catalog:{source.key}",
                 source="catalog",
+                provider_id=source.tmdb_provider_id,
                 name=source.name_he if ui_locale == "he" else source.name_en,
-                display_priority=_CATALOG_PRIORITY,
+                display_priority=_ESTIMATE_PRIORITY if source.estimated else _CATALOG_PRIORITY,
                 url=item.url,
                 price=(
                     Price(amount_minor=item.price_minor, currency=item.currency)
@@ -122,6 +124,7 @@ async def _catalog_offers(
                     else None
                 ),
                 partial=source.partial,
+                estimated=source.estimated,
             )
         )
     return result
@@ -149,6 +152,8 @@ def group_offers(
             )
     for group, offers in (extra or {}).items():
         for offer in offers:
+            if offer.provider_id is not None and f"tmdb:{offer.provider_id}" in groups[group]:
+                continue  # TMDB already lists this service here: its data wins
             groups[group].setdefault(offer.key, offer)
     return OfferGroups(
         **{

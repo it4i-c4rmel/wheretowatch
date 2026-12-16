@@ -72,6 +72,10 @@ class TmdbClient:
             {"query": query, "language": language, "include_adult": "false"},
         )
 
+    async def discover(self, media_type: MediaType, params: dict[str, Any]) -> dict[str, Any]:
+        """Filtered title lists (e.g. by watch provider, region and company)."""
+        return await self._get(f"discover/{media_type}", params)
+
     async def details(self, media_type: MediaType, tmdb_id: int, language: str) -> dict[str, Any]:
         return await self._get(f"{media_type}/{tmdb_id}", {"language": language})
 

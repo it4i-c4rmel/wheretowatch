@@ -19,7 +19,7 @@ A mobile-first web app. A user searches a movie or TV show, picks a country, and
 - **Hebrew search:** if a query contains Hebrew characters, search TMDB with `he-IL`; otherwise use the UI locale's TMDB language. Normalize queries (NFKC, lowercase, collapse whitespace, strip niqqud) for cache keys and analytics.
 - **Caching:** Redis, keys and TTLs as in `PLAN.md` §2. One TMDB watch-providers call covers every country, so cache per title, not per country. If Redis is down, the API still serves, uncached.
 - **Provider links go only to the service itself** (its page for the title, from our catalog). Never link to TMDB or JustWatch pages.
-- **Israeli catalog:** sources in `app/catalog/sources/` sync public catalogs into Postgres; the matcher links them to TMDB ids. Sources respect `robots.txt` (no headless browsers, no logins) and fetch only through `app/clients/polite_http.py`. Catalog reads fail open.
+- **Israeli catalog:** sources in `app/catalog/sources/` sync public catalogs into Postgres; the matcher links them to TMDB ids. Sources respect `robots.txt` (no headless browsers, no logins, never a subscriber account) and fetch only through `app/clients/polite_http.py` (or TMDB). Inferred availability (Disney+) is an `estimated` source, always labeled "likely" in the UI. Catalog reads fail open.
 - **Analytics writes never block a response** (background tasks). No raw IPs stored; visitors are anonymous IDs.
 - **Pages load data through `src/lib/api/server.ts`** (forwards the visitor's IP and geo headers); the browser calls `/api/*`. Show API errors by their `code` using `Errors.<code>` messages.
 - **Country choice order:** URL `?country=` → `WTW_COUNTRY` cookie → `/v1/geo` → registry default. Title URLs always carry a valid country.

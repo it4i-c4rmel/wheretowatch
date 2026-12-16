@@ -530,7 +530,7 @@
               }
             ],
             "title": "Provider Id",
-            "description": "TMDB provider id (tmdb offers only)"
+            "description": "The service's TMDB provider id, if any"
           },
           "name": {
             "type": "string",
@@ -577,6 +577,12 @@
             "type": "boolean",
             "title": "Partial",
             "description": "The service's catalog is only partly known",
+            "default": false
+          },
+          "estimated": {
+            "type": "boolean",
+            "title": "Estimated",
+            "description": "Inferred, not confirmed by the service (shown as 'likely')",
             "default": false
           }
         },

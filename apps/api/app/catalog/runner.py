@@ -10,7 +10,7 @@ from app.clients.tmdb import TmdbClient
 from app.db.models import CatalogSource, SyncRun
 
 from . import repository
-from .base import PoliteClient, Source
+from .base import PoliteClient, Source, SyncContext
 from .matcher import match_many
 
 logger = logging.getLogger(__name__)
@@ -22,7 +22,12 @@ def utcnow() -> datetime:
     return datetime.now(UTC)
 
 
-async def sync_source(sessions: async_sessionmaker, source: Source, http: PoliteClient) -> SyncRun:
+async def sync_source(
+    sessions: async_sessionmaker,
+    source: Source,
+    http: PoliteClient,
+    tmdb: TmdbClient | None = None,
+) -> SyncRun:
     """Fetch one source and store what it lists. Never raises for source failures:
     the run is recorded with ok=False and the previous data stays as it was."""
     key = source.info.key
@@ -34,7 +39,7 @@ async def sync_source(sessions: async_sessionmaker, source: Source, http: Polite
         known = await repository.known_items(session, key)
 
     try:
-        entries = await source.fetch(http, known)
+        entries = await source.fetch(SyncContext(http=http, tmdb=tmdb, known=known))
         async with sessions() as session:
             counts = await repository.apply_sync(session, key, entries, utcnow())
             run = await session.merge(run)

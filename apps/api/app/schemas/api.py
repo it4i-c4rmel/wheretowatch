@@ -43,13 +43,16 @@ class Offer(BaseModel):
     source: Literal["tmdb", "catalog"] = Field(
         description="tmdb: JustWatch data via TMDB; catalog: our own sync of the service"
     )
-    provider_id: int | None = Field(None, description="TMDB provider id (tmdb offers only)")
+    provider_id: int | None = Field(None, description="The service's TMDB provider id, if any")
     name: str
     logo_url: str | None = None
     display_priority: int
     url: str | None = Field(None, description="The title on the service itself, when known")
     price: Price | None = None
     partial: bool = Field(False, description="The service's catalog is only partly known")
+    estimated: bool = Field(
+        False, description="Inferred, not confirmed by the service (shown as 'likely')"
+    )
 
 
 class OfferGroups(BaseModel):

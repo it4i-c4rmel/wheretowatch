@@ -16,12 +16,18 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import StaticPool
 
 from app.catalog import matcher, repository
-from app.catalog.base import CatalogEntry, CatalogSourceError, KnownItem, SourceInfo
+from app.catalog.base import (
+    CatalogEntry,
+    CatalogSourceError,
+    KnownItem,
+    SourceInfo,
+    SyncContext,
+)
 from app.catalog.runner import match_pending, sync_source
-from app.catalog.sources import freetv, lev
+from app.catalog.sources import disney_plus, freetv, lev
 from app.clients.tmdb import TmdbClient
 from app.core.config import Settings
-from app.db.models import Base, CatalogItem
+from app.db.models import Base, CatalogItem, CatalogSource
 from app.db.session import make_sessionmaker
 from app.main import create_app
 from tests.conftest import FakeTmdb
@@ -64,8 +70,8 @@ class ListSource:
         self.entries = entries
         self.known: dict[str, KnownItem] = {}
 
-    async def fetch(self, http: Any, known: dict[str, KnownItem]) -> list[CatalogEntry]:
-        self.known = known
+    async def fetch(self, ctx: SyncContext) -> list[CatalogEntry]:
+        self.known = ctx.known
         if isinstance(self.entries, Exception):
             raise self.entries
         return self.entries
@@ -389,3 +395,104 @@ async def test_match_pending_marks_items(engine: AsyncEngine, fake_tmdb: FakeTmd
         rows = {r.external_id: r for r in await session.scalars(select(CatalogItem))}
     assert (rows["1"].match_status, rows["1"].tmdb_id) == ("matched", 238)
     assert rows["2"].match_status == "unmatched"
+
+
+# --- Disney+ estimate ---------------------------------------------------------------
+
+
+def _tmdb(fake_tmdb: FakeTmdb) -> TmdbClient:
+    return TmdbClient(
+        "t",
+        base_url="https://api.themoviedb.org/3",
+        image_base_url="https://image.tmdb.org/t/p",
+        transport=httpx2.MockTransport(fake_tmdb.handler),
+    )
+
+
+@pytest.mark.anyio
+async def test_disney_estimate_keeps_titles_in_every_reference_country(
+    engine: AsyncEngine, fake_tmdb: FakeTmdb
+) -> None:
+    everywhere = {"id": 10, "title": "Turning Red", "release_date": "2022-03-10"}
+    local_original = {"id": 11, "title": "A Local Original", "release_date": "2023-01-01"}
+    series = {"id": 20, "name": "Andor", "first_air_date": "2022-09-21"}
+    for region in disney_plus.REFERENCE_REGIONS:
+        movies = [everywhere] + ([local_original] if region == "DE" else [])
+        fake_tmdb.add(
+            "/3/discover/movie",
+            {"results": movies, "total_pages": 1},
+            when={"watch_region": region},
+        )
+        fake_tmdb.add(
+            "/3/discover/tv",
+            {"results": [series], "total_pages": 1},
+            when={"watch_region": region},
+        )
+
+    sessions = make_sessionmaker(engine)
+    tmdb = _tmdb(fake_tmdb)
+    try:
+        run = await sync_source(sessions, disney_plus.DisneyPlusEstimate(), http=None, tmdb=tmdb)
+    finally:
+        await tmdb.aclose()
+
+    assert run.ok, run.error
+    async with sessions() as session:
+        rows = {r.external_id: r for r in await session.scalars(select(CatalogItem))}
+    assert set(rows) == {"movie:10", "tv:20"}  # the DE-only title is left out
+    assert (rows["movie:10"].match_status, rows["movie:10"].tmdb_id) == ("matched", 10)
+    assert rows["movie:10"].url is None and rows["movie:10"].year == 2022
+    params = fake_tmdb.calls("/3/discover/movie")[0].url.params
+    assert params["with_watch_providers"] == "337"
+    assert params["with_companies"].startswith("2|3|420")
+
+
+@pytest.mark.anyio
+async def test_disney_estimate_needs_tmdb(engine: AsyncEngine) -> None:
+    run = await sync_source(make_sessionmaker(engine), disney_plus.DisneyPlusEstimate(), http=None)
+    assert run.ok is False and "TMDB" in (run.error or "")
+
+
+ESTIMATE = SourceInfo(
+    "disney_plus", "Disney+", "Disney+", "IL", "https://www.disneyplus.com/",
+    estimated=True, tmdb_provider_id=8,
+)  # fmt: skip
+
+
+async def _seed_estimate(sessions: Any, tmdb_id: int = 27205) -> None:
+    async with sessions() as session:
+        await repository.upsert_source(session, ESTIMATE)
+        await repository.apply_sync(
+            session,
+            "disney_plus",
+            [entry(1, external_id=f"movie:{tmdb_id}", tmdb_id=tmdb_id, url=None)],
+            NOW,
+        )
+        await session.commit()
+
+
+@pytest.mark.anyio
+async def test_estimated_offers_are_labeled(catalog_client) -> None:
+    client, sessions = catalog_client
+    await _seed_estimate(sessions)
+
+    il = client.get("/v1/titles/movie/27205", params={"country": "IL"}).json()["availability"]
+
+    (offer,) = il["offers"]["stream"]
+    assert offer["estimated"] is True and offer["key"] == "catalog:disney_plus"
+    assert offer["url"] is None
+
+
+@pytest.mark.anyio
+async def test_tmdb_data_wins_over_an_estimate(catalog_client) -> None:
+    client, sessions = catalog_client
+    # Pretend the estimate is for TMDB provider 8 (Netflix in the fixture) and for the US.
+    await _seed_estimate(sessions)
+    async with sessions() as session:
+        source = await session.get(CatalogSource, "disney_plus")
+        source.country = "US"
+        await session.commit()
+
+    us = client.get("/v1/titles/movie/27205", params={"country": "US"}).json()["availability"]
+
+    assert [o["key"] for o in us["offers"]["stream"]] == ["tmdb:8"]

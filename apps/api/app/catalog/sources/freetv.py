@@ -8,7 +8,7 @@ robots.txt rules. Research credit: the Eifo project (github.com/barakbl/eifo).
 import re
 from typing import Any
 
-from ..base import CatalogEntry, CatalogSourceError, KnownItem, PoliteClient, SourceInfo
+from ..base import CatalogEntry, CatalogSourceError, SourceInfo, SyncContext
 
 URL = "https://web.freetv.tv/api/products/vods"
 PAGE_SIZE = 100
@@ -30,11 +30,11 @@ class FreeTv:
         website_url="https://www.freetv.tv/",
     )
 
-    async def fetch(self, http: PoliteClient, known: dict[str, KnownItem]) -> list[CatalogEntry]:
+    async def fetch(self, ctx: SyncContext) -> list[CatalogEntry]:
         entries: list[CatalogEntry] = []
         seen = 0
         for _ in range(MAX_PAGES):
-            payload = await http.get_json(
+            payload = await ctx.http.get_json(
                 URL,
                 {"platform": "BROWSER", "firstResult": seen, "maxResults": PAGE_SIZE},
             )

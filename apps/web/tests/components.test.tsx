@@ -234,6 +234,7 @@ describe("OfferTabs", () => {
     url: null,
     price: null,
     partial: false,
+    estimated: false,
   });
   const lev = {
     key: "catalog:lev_vod",
@@ -245,6 +246,7 @@ describe("OfferTabs", () => {
     url: "https://ticket.lev.co.il/feature/10",
     price: { amount_minor: 1990, currency: "ILS" },
     partial: false,
+    estimated: false,
   };
   const offers = {
     stream: [tmdb(8, "Netflix")],
@@ -280,5 +282,24 @@ describe("OfferTabs", () => {
     expect(links[0]!.textContent).toContain("Lev VOD");
     expect(links[0]!.textContent).toMatch(/19\.90/);
     expect(panel.textContent).toContain("Ap"); // monogram stands in for a missing logo
+  });
+
+  it("labels estimated offers and explains them, without a link", () => {
+    const disney = {
+      ...tmdb(337, "Disney+"),
+      key: "catalog:disney_plus",
+      source: "catalog" as const,
+      estimated: true,
+    };
+    wrap(<OfferTabs offers={{ stream: [tmdb(8, "Netflix"), disney] }} kinds={["stream"]} />);
+    const panel = screen.getByRole("tabpanel");
+    expect(within(panel).queryByRole("link")).toBeNull();
+    expect(panel.textContent).toContain("Likely available");
+    expect(screen.getByText(/we estimate it/)).toBeTruthy();
+  });
+
+  it("shows no estimate note when nothing is estimated", () => {
+    wrap(<OfferTabs offers={offers} kinds={["stream", "rent"]} />);
+    expect(screen.queryByText(/we estimate it/)).toBeNull();
   });
 });

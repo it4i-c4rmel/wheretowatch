@@ -4,7 +4,7 @@ Read with `PLAN.md`. Update after every milestone: tick tasks, log decisions, re
 
 ## Current status
 
-- **Phase:** 4 — Israeli catalog ✅ first sources live (FreeTV, Lev VOD); next is "My services", then more sources
+- **Phase:** 4 — Israeli catalog ✅ FreeTV, Lev VOD, Disney+ estimate; waiting for the Disney+ checklist results; next is "My services"
 - **Last updated:** 2026-12-16
 - **Blockers:** none. TMDB token is in `.env` (personal, non-commercial developer key).
 
@@ -85,7 +85,9 @@ Why: TMDB/JustWatch lists 35 providers for Israel but none of the local services
 - [x] Sources: **FreeTV** (stream; 6,043 titles, 1,476 matched — most of the rest are clips, news items and episodes that aren't TMDB titles) and **Lev VOD** (rent, with price; 368 films, 309 matched; year and price fetched once per film, so the first sync took 19 min and later ones only fetch new films)
 - [x] Title API merges catalog offers into `offers` (new `Offer` fields `key`, `source`, `url`, `price`, `partial`; `provider_id` optional; `watch_page_url` removed); catalog countries count for `available_in`; fails open without Postgres
 - [x] Web: provider cards no longer link to TMDB; they link only to the service's own page for the title (catalog offers), show the price ("From ₪19.90"), a "Partial catalog" label where relevant, and a monogram when there's no logo; attribution now names the Israeli catalogs too
-- [x] Tests: API 101 (19 new: sync rules, matcher, both source parsers, API merge on SQLite, DB-down fail-open); web 63 (OfferTabs tests rewritten for the new link rules)
+- [x] Tests: API 105 (23 catalog tests: sync rules, matcher, source parsers, Disney+ estimate, API merge on SQLite, DB-down fail-open); web 65 (OfferTabs tests rewritten for the new link rules + estimate label)
+- [x] **Disney+ estimate** (`disney_plus` source, TMDB only): 851 Disney-owned titles on Disney+ in all of GB, DE, FR, ES, PL (1,252 in at least one). Shown as a dashed "Likely available" card with no link and a note explaining the estimate; TMDB's own Disney+ data would replace it. Migration `0002` adds `estimated` and `tmdb_provider_id` to sources; sources now get a `SyncContext` (http, tmdb, known)
+- [ ] **Disney+ checklist** (`docs/disney-plus-israel-checklist.md`): 25 estimated titles + 8 controls for the owner to check in the Disney+ app; tune or drop the estimate based on the result
 - [x] Verified with a real sync into Docker Postgres and in the browser: *Tatami* (no IL offers on TMDB) now shows FreeTV linking to its FreeTV page (he, RTL, 375 px); *The King's Speech* in IL shows Apple TV (plain card) and Lev VOD "From ₪19.90" linking to Lev; Inception in US has no links at all; spot check of 25 non-exact matches: ~23 correct (see Next steps)
 
 ## Decisions
@@ -126,7 +128,9 @@ Why: TMDB/JustWatch lists 35 providers for Israel but none of the local services
 | 2026-12-16 | No links to TMDB or JustWatch pages; link only to the service's own page for the title | Owner: sending users to a site that does the same job is odd; no link beats that |
 | 2026-12-16 | Dropped `LinkResolver`, `provider_links.yaml` and `/go/{token}` from the plan | Search-URL templates and TMDB pages were the only link sources for TMDB offers; click tracking can return with analytics |
 | 2026-12-16 | Sources: public endpoints only, robots.txt respected, no headless browsers or logins | Stay within each site's stated rules; Kan and Reshet 13 block non-browser clients, so they wait |
-| 2026-12-16 | Disney+ excluded | Its robots.txt disallows all crawlers except named search/social bots |
+| 2026-12-16 | Disney+ not scraped | Its robots.txt disallows all crawlers except named search/social bots |
+| 2026-12-16 | Disney+ shown as an estimate from TMDB data (Disney-owned + on Disney+ in all 5 reference countries), labeled "likely" | No source has Israeli Disney+ data (TMDB/JustWatch and the Streaming Availability API both lack it); Disney's own titles are on Disney+ almost everywhere; requiring all five countries drops local and regionally licensed titles |
+| 2026-12-16 | No scraping through the owner's Disney+ subscription | Subscription terms forbid automated access; the owner checks a small sample by hand instead |
 | 2026-12-16 | Matcher prefers "unmatched" over a guess (threshold 0.86 + margin 0.06) | A wrong service on a title page misleads; a missing one only under-reports |
 | 2026-12-16 | A sync returning under half of the previous catalog changes nothing and is logged as failed | A broken or changed source shouldn't wipe the catalog |
 | 2026-12-16 | No logos for catalog services (monogram instead) | We don't copy services' artwork; can add licensed logos later |
@@ -135,10 +139,11 @@ Why: TMDB/JustWatch lists 35 providers for Israel but none of the local services
 
 ## Next steps
 
-1. **Up next — "My services":** let visitors mark the services they have (stored locally, no account) and highlight/sort those first; the catalog's `key`s are the stable ids to store.
-2. **More Israeli sources:** Cinematheque VOD (open HTML, prices from its store); then partial sources for Sting+/yes, Cellcom's public showcase (label `partial`); HOT/Partner need manual curation, user reports or a partnership. Kan/Reshet 13 block non-browser clients: ask them or skip.
-3. **Run syncs daily:** e.g. a scheduled `docker compose run --rm api python -m app.catalog sync all` (cron/Task Scheduler locally; a scheduled job in Phase 7).
-4. **Matcher review:** no-year titles with common phrases can mis-match (spot check: ~2 of 25 non-exact matches doubtful, e.g. a generic film title matched to an unrelated 2025 film). Add a small manual-override list (`match_status = manual`) and a CLI to list low-margin matches for review.
-5. Later polish (Phase 6), seen in live data: GB lists channel variants as separate streams ("Netflix Standard with Ads", "HBO Max Amazon Channel"), which could be collapsed; English copy says "in United Kingdom" (TMDB names have no article) — consider rephrasing; only send each page's message namespaces to the client.
-6. Testing gap: PLAN's Playwright end-to-end suite (en + he, mobile + desktop) isn't set up yet; flows are verified by hand. Add it before Phase 7.
-7. Phase 7 (deploy): the visitor IP is only trustworthy behind a platform that overwrites `X-Forwarded-For` (Vercel, Cloudflare). If Next is ever exposed directly, clients can choose their rate-limit bucket. Keep `FORWARDED_ALLOW_IPS` limited to the web tier in production. TMDB's commercial license is needed before any revenue.
+1. **Waiting on the owner:** fill in `docs/disney-plus-israel-checklist.md`. If Part A is mostly yes, keep the estimate; if Part B is mostly yes, loosen the rule (e.g. 4 of 5 countries); if Part A has many no's (e.g. Sony's Marvel films), tighten the company list or drop the estimate.
+2. **Up next — "My services":** let visitors mark the services they have (stored locally, no account) and highlight/sort those first; the catalog's `key`s are the stable ids to store.
+3. **More Israeli sources:** Cinematheque VOD (open HTML, prices from its store); then partial sources for Sting+/yes, Cellcom's public showcase (label `partial`); HOT/Partner need manual curation, user reports or a partnership. Kan/Reshet 13 block non-browser clients: ask them or skip.
+4. **Run syncs daily:** e.g. a scheduled `docker compose run --rm api python -m app.catalog sync all` (cron/Task Scheduler locally; a scheduled job in Phase 7).
+5. **Matcher review:** no-year titles with common phrases can mis-match (spot check: ~2 of 25 non-exact matches doubtful, e.g. a generic film title matched to an unrelated 2025 film). Add a small manual-override list (`match_status = manual`) and a CLI to list low-margin matches for review.
+6. Later polish (Phase 6), seen in live data: GB lists channel variants as separate streams ("Netflix Standard with Ads", "HBO Max Amazon Channel"), which could be collapsed; English copy says "in United Kingdom" (TMDB names have no article) — consider rephrasing; only send each page's message namespaces to the client.
+7. Testing gap: PLAN's Playwright end-to-end suite (en + he, mobile + desktop) isn't set up yet; flows are verified by hand. Add it before Phase 7.
+8. Phase 7 (deploy): the visitor IP is only trustworthy behind a platform that overwrites `X-Forwarded-For` (Vercel, Cloudflare). If Next is ever exposed directly, clients can choose their rate-limit bucket. Keep `FORWARDED_ALLOW_IPS` limited to the web tier in production. TMDB's commercial license is needed before any revenue.

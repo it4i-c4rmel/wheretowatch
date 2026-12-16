@@ -203,7 +203,7 @@ export interface components {
             source: "tmdb" | "catalog";
             /**
              * Provider Id
-             * @description TMDB provider id (tmdb offers only)
+             * @description The service's TMDB provider id, if any
              */
             provider_id?: number | null;
             /** Name */
@@ -224,6 +224,12 @@ export interface components {
              * @default false
              */
             partial: boolean;
+            /**
+             * Estimated
+             * @description Inferred, not confirmed by the service (shown as 'likely')
+             * @default false
+             */
+            estimated: boolean;
         };
         /** OfferGroups */
         OfferGroups: {

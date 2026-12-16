@@ -39,6 +39,8 @@ async def upsert_source(session: AsyncSession, info: SourceInfo) -> None:
     row.country = info.country
     row.website_url = info.website_url
     row.partial = info.partial
+    row.estimated = info.estimated
+    row.tmdb_provider_id = info.tmdb_provider_id
 
 
 async def known_items(session: AsyncSession, source_key: str) -> dict[str, KnownItem]:
@@ -72,6 +74,7 @@ async def apply_sync(
     for external_id, entry in by_id.items():
         row = existing.get(external_id)
         if row is None:
+            known = entry.tmdb_id is not None
             session.add(
                 CatalogItem(
                     source_key=source_key,
@@ -79,7 +82,10 @@ async def apply_sync(
                     first_seen_at=now,
                     last_seen_at=now,
                     active=True,
-                    match_status="pending",
+                    match_status="matched" if known else "pending",
+                    tmdb_id=entry.tmdb_id,
+                    match_score=1.0 if known else None,
+                    matched_at=now if known else None,
                     **{f: getattr(entry, f) for f in _MATCH_FIELDS + _OTHER_FIELDS},
                 )
             )
@@ -93,12 +99,19 @@ async def apply_sync(
             if new is not None and new != getattr(row, f):
                 setattr(row, f, new)
                 changed = True
-                row.match_status = "pending"
+                if entry.tmdb_id is None:
+                    row.match_status = "pending"
         for f in _OTHER_FIELDS:
             new = getattr(entry, f)
             if new is not None and new != getattr(row, f):
                 setattr(row, f, new)
                 changed = True
+        if entry.tmdb_id is not None and (
+            row.tmdb_id != entry.tmdb_id or row.match_status != "matched"
+        ):
+            row.match_status, row.tmdb_id = "matched", entry.tmdb_id
+            row.match_score, row.matched_at = 1.0, now
+            changed = True
         if not row.active:
             row.active = True
             changed = True

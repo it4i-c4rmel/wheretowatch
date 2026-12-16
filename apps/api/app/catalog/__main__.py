@@ -57,7 +57,7 @@ async def main(argv: list[str]) -> int:
             http = PoliteHttp()
             try:
                 for key in keys:
-                    run = await sync_source(sessions, SOURCES[key], http)
+                    run = await sync_source(sessions, SOURCES[key], http, tmdb)
                     print(
                         f"{key}: {'ok' if run.ok else 'FAILED'} fetched={run.fetched} "
                         f"new={run.created} changed={run.updated} gone={run.deactivated}"
