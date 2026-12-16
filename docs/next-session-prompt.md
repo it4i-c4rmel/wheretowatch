@@ -4,7 +4,7 @@ Copy everything between the lines below into a new session opened in this projec
 
 ---
 
-You're continuing work on **WhereToWatch** in this repository. Previous sessions built Phases 0–4c and the first part of 4d (Cinematheque VOD); nothing is in your memory, so the files are the source of truth.
+You're continuing work on **WhereToWatch** in this repository. Previous sessions built Phases 0–4c and part of 4d (Cinematheque VOD, the match review CLI); nothing is in your memory, so the files are the source of truth.
 
 **First, before changing anything:**
 1. Read `CLAUDE.md` (rules), then `PLAN.md` (architecture as built + planned), then `PROGRESS.md` (status, Live data, Decisions, Next steps). Read `README.md` only if you need setup commands.
@@ -12,7 +12,7 @@ You're continuing work on **WhereToWatch** in this repository. Previous sessions
 3. Check the stack is up: `docker compose ps` (postgres, redis, api, catalog-sync, web). If it isn't, start it with `docker compose up -d --build` and wait for health. Then run `docker compose exec catalog-sync python -m app.catalog status` and tell me in one line if any source is STALE or FAILED.
 4. Give me a 3–5 line summary of where the project is and what you'll do, then start.
 
-**Today:** do **Next steps item 1 in `PROGRESS.md`** (the matcher review: manual overrides + a review CLI). If item 1 is already done, do the next unfinished item. Ask me only if a decision is really mine (cost, legal/terms questions, accounts, what the product should do).
+**Today:** do **Next steps item 1 in `PROGRESS.md`** (the matcher: let titles that agree in Hebrew and English settle ties). If item 1 is already done, do the next unfinished item. Ask me only if a decision is really mine (cost, legal/terms questions, accounts, what the product should do).
 
 **How to work (from `CLAUDE.md`, the important bits):**
 - One milestone at a time: build → tests → run the checks for every app you touched → verify for real in Docker and the browser pane (English + Hebrew, 375 px phone + desktop, no console errors) → update `PROGRESS.md` (tick tasks, add Decisions with the reason, refresh Next steps, update Live data numbers) and `PLAN.md` if the architecture changed → one commit with an imperative message.

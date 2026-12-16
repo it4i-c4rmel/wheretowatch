@@ -71,6 +71,20 @@ def score(
     return title * year_factor(year, candidate.year, media_type)
 
 
+def rank(
+    names: list[str],
+    year: int | None,
+    candidates: list[Candidate],
+    media_type: MediaType = "movie",
+) -> list[tuple[float, Candidate]]:
+    """Candidates with their scores, best first (popularity breaks exact ties)."""
+    return sorted(
+        ((score(names, year, c, media_type), c) for c in candidates),
+        key=lambda pair: (pair[0], pair[1].popularity),
+        reverse=True,
+    )
+
+
 def choose(
     names: list[str],
     year: int | None,
@@ -79,11 +93,7 @@ def choose(
 ) -> MatchResult:
     if not names or not candidates:
         return MatchResult(None, 0.0)
-    ranked = sorted(
-        ((score(names, year, c, media_type), c) for c in candidates),
-        key=lambda pair: (pair[0], pair[1].popularity),
-        reverse=True,
-    )
+    ranked = rank(names, year, candidates, media_type)
     best_score, best = ranked[0]
     if best_score < ACCEPT_SCORE:
         return MatchResult(None, best_score)
@@ -119,14 +129,10 @@ def parse_candidates(media_type: MediaType, payload: dict[str, Any]) -> list[Can
     return out
 
 
-async def find_match(
-    tmdb: TmdbClient,
-    media_type: MediaType,
-    title_he: str | None,
-    title_en: str | None,
-    year: int | None,
-) -> MatchResult:
-    """Search TMDB in each language we have a title in, then pick the best candidate."""
+async def search_candidates(
+    tmdb: TmdbClient, media_type: MediaType, title_he: str | None, title_en: str | None
+) -> list[Candidate]:
+    """Search TMDB in each language we have a title in; merge results by TMDB id."""
     queries = []
     if title_en:
         queries.append((title_en, "he-IL" if contains_hebrew(title_en) else "en-US"))
@@ -146,8 +152,20 @@ async def find_match(
                 candidate.year,
                 candidate.popularity,
             )
+    return list(candidates.values())
+
+
+async def find_match(
+    tmdb: TmdbClient,
+    media_type: MediaType,
+    title_he: str | None,
+    title_en: str | None,
+    year: int | None,
+) -> MatchResult:
+    """Search TMDB in each language we have a title in, then pick the best candidate."""
+    candidates = await search_candidates(tmdb, media_type, title_he, title_en)
     names = [n for n in (title_he, title_en) if n]
-    return choose(names, year, list(candidates.values()), media_type)
+    return choose(names, year, candidates, media_type)
 
 
 async def match_many(

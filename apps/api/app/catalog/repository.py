@@ -19,6 +19,11 @@ MIN_ITEMS_FOR_RATIO = 20
 # Changing any of these means the row may now be a different title: match again.
 _MATCH_FIELDS = ("media_type", "title_he", "title_en", "year")
 _OTHER_FIELDS = ("offer_type", "url", "price_minor", "currency", "extra")
+# Set by a person through `python -m app.catalog review`: with a TMDB id it is shown,
+# without one it is "not a title"; either way the matcher and syncs leave it alone.
+MANUAL = "manual"
+# Automatic matches below this score (or with no year to confirm them) are worth a look.
+DOUBTFUL_BELOW = 0.95
 
 
 @dataclass
@@ -93,21 +98,25 @@ async def apply_sync(
             continue
 
         changed = False
+        # A person decided this row's match (`review`): syncs never undo that.
+        manual = row.match_status == MANUAL
         for f in _MATCH_FIELDS:
             new = getattr(entry, f)
             # Keep a value we fetched earlier if this sync skipped it (e.g. year).
             if new is not None and new != getattr(row, f):
                 setattr(row, f, new)
                 changed = True
-                if entry.tmdb_id is None:
+                if entry.tmdb_id is None and not manual:
                     row.match_status = "pending"
         for f in _OTHER_FIELDS:
             new = getattr(entry, f)
             if new is not None and new != getattr(row, f):
                 setattr(row, f, new)
                 changed = True
-        if entry.tmdb_id is not None and (
-            row.tmdb_id != entry.tmdb_id or row.match_status != "matched"
+        if (
+            entry.tmdb_id is not None
+            and not manual
+            and (row.tmdb_id != entry.tmdb_id or row.match_status != "matched")
         ):
             row.match_status, row.tmdb_id = "matched", entry.tmdb_id
             row.match_score, row.matched_at = 1.0, now
@@ -137,6 +146,50 @@ async def items_to_match(
     if limit:
         query = query.limit(limit)
     return list(await session.scalars(query))
+
+
+async def doubtful_matches(
+    session: AsyncSession, *, source_key: str | None = None, limit: int = 20
+) -> list[CatalogItem]:
+    """Automatic matches a person should check: no year to confirm them, or a low score."""
+    query = select(CatalogItem).where(
+        CatalogItem.active.is_(True),
+        CatalogItem.match_status == "matched",
+        # A match with no year scores at most 0.9, so this catches those too; sources
+        # that know the TMDB id themselves (Disney+) store 1.0 and are left out.
+        CatalogItem.match_score < DOUBTFUL_BELOW,
+    )
+    if source_key:
+        query = query.where(CatalogItem.source_key == source_key)
+    query = query.order_by(CatalogItem.match_score, CatalogItem.id).limit(limit)
+    return list(await session.scalars(query))
+
+
+async def close_calls(
+    session: AsyncSession, accept_score: float, *, source_key: str | None = None, limit: int = 20
+) -> list[CatalogItem]:
+    """Unmatched items whose best candidate scored well but tied with another one."""
+    query = select(CatalogItem).where(
+        CatalogItem.active.is_(True),
+        CatalogItem.match_status == "unmatched",
+        CatalogItem.match_score >= accept_score,
+    )
+    if source_key:
+        query = query.where(CatalogItem.source_key == source_key)
+    query = query.order_by(CatalogItem.match_score.desc(), CatalogItem.id).limit(limit)
+    return list(await session.scalars(query))
+
+
+def set_manual(item: CatalogItem, tmdb_id: int | None, now: datetime) -> None:
+    """A person's decision: this TMDB title, or (None) not a title we can show."""
+    item.match_status, item.tmdb_id = MANUAL, tmdb_id
+    item.match_score, item.matched_at = None, now
+
+
+def clear_manual(item: CatalogItem) -> None:
+    """Back to automatic matching (the next match run decides)."""
+    item.match_status, item.tmdb_id = "pending", None
+    item.match_score, item.matched_at = None, None
 
 
 async def sources_for_country(session: AsyncSession, country: str) -> list[CatalogSource]:

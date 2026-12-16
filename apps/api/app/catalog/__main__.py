@@ -5,6 +5,14 @@ uv run python -m app.catalog sync freetv       # one source
 uv run python -m app.catalog match --retry-unmatched
 uv run python -m app.catalog status            # last run per source, item counts
 uv run python -m app.catalog schedule          # nightly sync (the catalog-sync service)
+
+Reviewing matches by hand (decisions are kept through every sync):
+uv run python -m app.catalog review list [--ties] [--source freetv] [--limit 20]
+uv run python -m app.catalog review show 123            # one item + TMDB candidates
+uv run python -m app.catalog review ok 123 124          # the current match is right
+uv run python -m app.catalog review set 123 45269       # link to this TMDB id instead
+uv run python -m app.catalog review not-title 123       # never show it
+uv run python -m app.catalog review clear 123           # back to automatic matching
 """
 
 import argparse
@@ -21,7 +29,7 @@ from app.clients.tmdb import TmdbClient
 from app.core.config import get_settings
 from app.db.session import make_engine, make_sessionmaker
 
-from . import repository
+from . import repository, review
 from .runner import match_pending, sync_source
 from .scheduler import STALE_AFTER, parse_time, run_forever
 from .sources import SOURCES
@@ -103,6 +111,43 @@ async def print_status(sessions: async_sessionmaker) -> bool:
     return healthy
 
 
+def _add_review_parser(sub) -> None:
+    rv = sub.add_parser("review", help="check the matcher's work and fix matches by hand")
+    cmd = rv.add_subparsers(dest="review_command", required=True)
+    ls = cmd.add_parser("list", help="doubtful matches (or close calls) with TMDB candidates")
+    ls.add_argument("--ties", action="store_true", help="unmatched titles that tied instead")
+    ls.add_argument("--source", choices=list(SOURCES))
+    ls.add_argument("--limit", type=int, default=20)
+    cmd.add_parser("show", help="one item and its TMDB candidates").add_argument("id", type=int)
+    set_ = cmd.add_parser("set", help="link an item to a TMDB id by hand")
+    set_.add_argument("id", type=int)
+    set_.add_argument("tmdb_id", type=int)
+    for name, text in (
+        ("ok", "keep the current match for good"),
+        ("not-title", "never show these items"),
+        ("clear", "back to automatic matching"),
+    ):
+        cmd.add_parser(name, help=text).add_argument("ids", type=int, nargs="+")
+
+
+async def run_review(args: argparse.Namespace, sessions: async_sessionmaker, tmdb) -> None:
+    command = args.review_command
+    if command == "list":
+        await review.list_items(
+            sessions, tmdb, print, ties=args.ties, source_key=args.source, limit=args.limit
+        )
+    elif command == "show":
+        await review.show(sessions, tmdb, print, args.id)
+    elif command == "set":
+        await review.set_match(sessions, tmdb, print, args.id, args.tmdb_id)
+    elif command == "ok":
+        await review.confirm(sessions, print, args.ids)
+    elif command == "not-title":
+        await review.not_a_title(sessions, print, args.ids)
+    else:
+        await review.clear(sessions, print, args.ids)
+
+
 async def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.catalog")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -114,6 +159,7 @@ async def main(argv: list[str]) -> int:
     match.add_argument("--limit", type=int)
     sub.add_parser("status", help="last run per source; exit code 1 if any is stale or failed")
     sub.add_parser("schedule", help="sync all sources nightly (and now, if overdue)")
+    _add_review_parser(sub)
     args = parser.parse_args(argv)
 
     if args.command == "sync":
@@ -138,6 +184,13 @@ async def main(argv: list[str]) -> int:
             return 0
         if args.command == "status":
             return 0 if await print_status(sessions) else 1
+        if args.command == "review":
+            try:
+                await run_review(args, sessions, tmdb)
+            except review.ReviewError as exc:
+                print(exc, file=sys.stderr)
+                return 1
+            return 0
 
         tz = ZoneInfo(settings.catalog_sync_timezone)
         at = parse_time(settings.catalog_sync_time)
@@ -154,6 +207,9 @@ async def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
+    # Titles are Hebrew; Windows consoles default to a code page that can't print them.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",

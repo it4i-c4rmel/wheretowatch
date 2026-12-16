@@ -28,6 +28,7 @@ WhereToWatch is a mobile-first web app. A user searches a movie or show, picks a
    - A **source** is a small plugin (`app/catalog/sources/*.py`) with metadata (`SourceInfo`: key, names, country, website, `partial`, `estimated`, `tmdb_provider_id`) and `fetch(ctx: SyncContext)`, returning `CatalogEntry`s (external id, type, Hebrew/English title, year, the title's page on the service, price, optionally a known TMDB id).
    - The **sync runner** upserts entries by `(source, external_id)`, deactivates titles a source stopped listing, records every run in `sync_runs`, and refuses to deactivate anything when a run returns under half of the previous catalog (a sign the source changed, not that titles left).
    - The **matcher** links each item to a TMDB id via `search/movie` or `search/tv` in he-IL and en-US, scoring title similarity × year agreement (a series may be dated by a later season). It accepts only a confident, unambiguous best candidate (≥ 0.86 with a 0.06 lead); everything else stays `unmatched` (stored, not shown). A wrong service on a page is worse than a missing one.
+   - **Review by hand** (`python -m app.catalog review list|show|ok|set|not-title|clear`): lists doubtful automatic matches (score < 0.95, which includes every match without a year) and close calls (unmatched, best candidate ≥ 0.86 but tied), each with TMDB's top candidates. A decision is stored as `match_status = manual` (with a TMDB id: shown; without: "not a title", hidden); the matcher and syncs never change it. `set` checks the TMDB id exists first.
    - **Rules for sources:** public, unauthenticated endpoints only; `robots.txt` respected (checked by `app/clients/polite_http.py`); an honest User-Agent; one request per host at a time with a 1 s gap; no headless browsers to get past bot protection; never a subscriber login (including the owner's own subscriptions).
    - **Sources today:**
      | Source | Kind | How | Status |
@@ -110,7 +111,7 @@ apps/api/
   app/core/               config, countries, i18n, cache, deps, errors, rate_limit
   app/clients/            tmdb.py (only TMDB caller), polite_http.py (catalog syncs)
   app/services/           search, titles (TMDB + catalog merge), countries (+ geo), providers (/v1/services), palette
-  app/catalog/            base, runner, matcher, repository, scheduler, __main__ (CLI), sources/{freetv,lev,cinematheque,disney_plus}
+  app/catalog/            base, runner, matcher, review (manual decisions), repository, scheduler, __main__ (CLI), sources/{freetv,lev,cinematheque,disney_plus}
   app/db/                 models (catalog_sources, catalog_items, sync_runs), session
   app/schemas/api.py      public API contract
   app/routers/            health, v1
@@ -194,7 +195,7 @@ Touch targets ≥ 44 px, safe-area insets, `inputmode="search"`. **Planned (Phas
 | **4. Israeli catalog** ✅ | Catalog tables + Alembic, source plugins, sync runner, TMDB matcher, merged offers, platform-only links; FreeTV, Lev VOD, Disney+ estimate | Israeli services appear on title pages with links/prices |
 | **4b. My services** ✅ | `/v1/services`, picker, device cookie, title pages lead with the visitor's services | Tick once, every title page leads with them |
 | **4c. Nightly sync** ✅ | `catalog-sync` service, catch-up, `status` health check | Catalogs refresh without manual runs |
-| **4d. More Israeli sources** | Cinematheque VOD ✅; partial sources (Sting+/yes, Cellcom showcase); matcher overrides + review CLI; Disney+ estimate tuned from the checklist | More Israeli titles, fewer wrong matches |
+| **4d. More Israeli sources** | Cinematheque VOD ✅; matcher overrides + review CLI ✅; partial sources (Sting+/yes, Cellcom showcase); Disney+ estimate tuned from the checklist | More Israeli titles, fewer wrong matches |
 | **5. Analytics** | Event tables, batched writer, beacon events, rollups, `/v1/stats/trending` | Events land; trending returns expected titles |
 | **6. Polish** | Motion, transitions, PWA, OG images, a11y audit, Playwright E2E, Lighthouse ≥ 90 | Design QA on iOS Safari, Android Chrome, desktop |
 | **7. Launch** | Deploy (incl. catalog-sync), Sentry, uptime, consent banner, TMDB commercial-license / JustWatch compliance review, production XFF trust | Public URL live |
