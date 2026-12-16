@@ -1,6 +1,6 @@
 # WhereToWatch
 
-Find where to stream, rent or buy any movie or show, by country. Mobile-first, English and Hebrew, with a focus on Israel: besides TMDB's data it keeps its own catalog of Israeli services (FreeTV, Lev VOD, a Disney+ estimate), refreshed nightly.
+Find where to stream, rent or buy any movie or show, by country. Mobile-first, English and Hebrew, with a focus on Israel: besides TMDB's data it keeps its own catalog of Israeli services (FreeTV, Lev VOD, Cinematheque VOD, a Disney+ estimate), refreshed nightly.
 
 Docs: `PLAN.md` (architecture), `PROGRESS.md` (status, decisions, next steps), `CLAUDE.md` (rules for working on the code).
 
@@ -33,6 +33,13 @@ docker compose up --build
 
 ```sh
 docker compose exec catalog-sync python -m app.catalog status
+```
+
+Check or fix how catalog titles were matched to TMDB (decisions survive every sync):
+
+```sh
+docker compose exec catalog-sync python -m app.catalog review list          # doubtful matches; --ties for close calls
+docker compose exec catalog-sync python -m app.catalog review show 123       # one item + TMDB candidates (also: ok, set, not-title, clear)
 ```
 
 ### Local development (hot reload)

@@ -1,6 +1,6 @@
 # WhereToWatch — guide for Claude
 
-A mobile-first web app. A user searches a movie or TV show, picks a country, and sees every service where it can be streamed, rented, bought or watched free there. The focus is **Israel**: besides TMDB's data, the app keeps its own catalog of Israeli services (FreeTV, Lev VOD, a Disney+ estimate; more coming). English (LTR) and Hebrew (RTL). Visitors can mark "My services" to see theirs first. Anonymous usage analytics (planned, Phase 5) will feed trending dashboards.
+A mobile-first web app. A user searches a movie or TV show, picks a country, and sees every service where it can be streamed, rented, bought or watched free there. The focus is **Israel**: besides TMDB's data, the app keeps its own catalog of Israeli services (FreeTV, Lev VOD, Cinematheque VOD, a Disney+ estimate; more coming). English (LTR) and Hebrew (RTL). Visitors can mark "My services" to see theirs first. Anonymous usage analytics (planned, Phase 5) will feed trending dashboards.
 
 The owner is not a developer: explain choices in plain language, give PowerShell commands they can run, and ask before anything outward-facing (accounts, purchases, sign-ups, legal/terms questions).
 
@@ -57,7 +57,7 @@ apps/api/
   app/services/            business logic: search, titles (TMDB + catalog merge), countries (+ geo), providers (/v1/services), palette
   app/schemas/api.py       Pydantic response models (the public API contract)
   app/routers/             thin HTTP layer: health.py, v1.py (validate -> service -> schema)
-  tests/                   pytest; conftest.py has FakeTmdb; fixtures/ holds TMDB-shaped JSON
+  tests/                   pytest; conftest.py has FakeTmdb; fixtures/ holds TMDB-shaped JSON + saved source pages
 apps/web/
   src/proxy.ts             locale redirect (Next 16 "proxy" = middleware)
   src/i18n/                locales.ts (registry), routing, request, navigation (locale-aware Link)

@@ -1,4 +1,4 @@
-# TMDB fixtures
+# Test fixtures
 
 Two kinds, both in the shape of TMDB API v3 responses:
 
@@ -11,3 +11,6 @@ Two kinds, both in the shape of TMDB API v3 responses:
   and review the diff.
 
 Naming: `<endpoint>_<id>_<language>.json`.
+
+Catalog sources' saved pages live here too, trimmed to the shapes their parsers must
+handle (e.g. `cinematheque_vod.html`, from the Cinematheque's public `/vod/` page).

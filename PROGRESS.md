@@ -5,7 +5,7 @@ Read with `PLAN.md` (architecture). Update after every milestone: tick tasks, lo
 ## Current status
 
 - **Phase:** 4d — More Israeli sources, in progress: Cinematheque VOD ✅, matcher review ✅, two-language tie-break ✅. Next: **partial Israeli sources** (see Next steps 1).
-- **Last updated:** 2026-12-16 (last commit before this: `9660a0a`)
+- **Last updated:** 2026-12-16 (latest commit: `63e7839`)
 - **Waiting on the owner:** Disney+ checklist results (`docs/disney-plus-israel-checklist.md`).
 - **Blockers:** none. TMDB token is in `.env` (personal, non-commercial developer key; never print or commit it).
 - **New session?** Paste `docs/next-session-prompt.md` (keep it current when the workflow changes).
@@ -21,7 +21,7 @@ Read with `PLAN.md` (architecture). Update after every milestone: tick tasks, lo
 
 Review backlog (`review list` / `review list --ties`): doubtful matches freetv 233 (almost all without a year), lev 6, cinematheque 2; close calls freetv 45, lev 9. Manual decisions live only in this database (see Next steps 6).
 
-Good titles for manual checks: *Tatami* `movie/1084066` (FreeTV + Cinematheque ₪19.90 in IL, no TMDB IL offers), *The King's Speech* `movie/45269` (Apple TV + Lev VOD ₪19.90), *Everybody Loves Touda* `movie/1246211` (Cinematheque, Free: priced ₪0 as a pre-premiere), *Turning Red* (Disney+ "likely" card), Shtisel in GB (empty state).
+Good titles for manual checks: *Tatami* `movie/1084066` (FreeTV + Cinematheque ₪19.90 in IL, no TMDB IL offers), *The King's Speech* `movie/45269` (Apple TV + Lev VOD ₪19.90), *Everybody Loves Touda* `movie/1246211` (Cinematheque, Free: priced ₪0 as a pre-premiere), *Love* `movie/1228685` (Cinematheque, linked by hand), *Moonlight* `movie/376867` (Lev, matched by the two-language tie-break), *Turning Red* (Disney+ "likely" card), Shtisel in GB (empty state).
 
 ## Roadmap
 
