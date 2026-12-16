@@ -86,7 +86,8 @@ Browser ──> Next.js (SSR, i18n, locale routing in proxy.ts)
 - `GET /v1/countries?lang=`: enabled countries with names, plus `default`.
 - `GET /v1/geo?lang=`: detected country and the country to preselect.
 - `GET /v1/services?country=&lang=`: services a visitor can mark as theirs: our catalog's for that country first, then TMDB's in its per-country display order (a catalog estimate TMDB also lists appears once).
-- `POST /v1/events`: anonymous usage events (§3), always 204. **Planned:** `GET /v1/stats/trending` (admin-keyed).
+- `POST /v1/events`: anonymous usage events (§3), always 204.
+- `GET /v1/stats/trending`, `GET /v1/stats/searches`: admin only (`X-Admin-Key`), §3.
 - Errors: `{"error": {"code", "message"}}` with stable codes; request validation keeps FastAPI's 422 `detail`.
 
 ### Caching (Redis, prefix `wtw:v1:`, fail-open)
@@ -111,13 +112,13 @@ apps/api/
   app/config/countries.yaml
   app/core/               config, countries, i18n, cache, deps, errors, rate_limit
   app/clients/            tmdb.py (only TMDB caller), polite_http.py (catalog syncs)
-  app/services/           search, titles (TMDB + catalog merge), countries (+ geo), providers (/v1/services), events, palette
+  app/services/           search, titles (TMDB + catalog merge), countries (+ geo), providers (/v1/services), events, stats, palette
   app/catalog/            base, runner, matcher, review (manual decisions), repository, scheduler, __main__ (CLI), sources/{freetv,lev,cinematheque,cellcom,disney_plus}
-  app/analytics/          privacy (daily visitor hash, opt-outs, query filter), writer (batched inserts)
+  app/analytics/          privacy (daily visitor hash, opt-outs, query filter), writer (batched inserts), rollup (nightly)
   app/db/                 models (catalog_sources, catalog_items, sync_runs; analytics events), session
   app/schemas/api.py      public API contract
   app/routers/            health, v1
-  migrations/             Alembic (0001_catalog, 0002_estimated_sources, 0003_analytics)
+  migrations/             Alembic (0001_catalog, 0002_estimated_sources, 0003_analytics, 0004_analytics_rollups)
   scripts/                export_openapi.py, record_fixtures.py
   tests/                  pytest; fixtures/ (hand-written) and fixtures/recorded/ (real TMDB)
 apps/web/
@@ -141,7 +142,7 @@ docs/                     disney-plus-israel-checklist.md (manual accuracy check
 - `sync_runs(id, source_key FK, started_at, finished_at, ok, fetched, created, updated, deactivated, error)`.
 - Migrations: Alembic in `apps/api/migrations/`; the API container runs `alembic upgrade head` on start.
 
-### Analytics (Phase 5, in progress)
+### Analytics (Phase 5, built)
 Anonymous and append-only. Privacy choices are the owner's (2026-12-16): **cookieless**, raw events kept **90 days**, search text stored only **normalized and filtered**.
 - **Visitor:** no cookie and no IP stored. `visitor_hash = sha256(daily salt | IP | User-Agent)[:16]`; the salt is random, kept only in Redis (`wtw:v1:analytics:salt:<date>`, expires after 2 days), so hashes count unique visitors per day and can't link days. Without Redis the hash is null. Because nothing is stored on the device and no one is identifiable, no consent banner is planned (to be confirmed in the Phase 7 legal review).
 - **Not recorded at all:** browsers sending Global Privacy Control (`Sec-GPC: 1`) or Do Not Track (`DNT: 1`), and bot/headless User-Agents. "My services" is never collected.
@@ -153,7 +154,10 @@ Anonymous and append-only. Privacy choices are the owner's (2026-12-16): **cooki
   - `service_clicks(media_type, tmdb_id, offer_key, offer_type)`: only for links we show (catalog services).
   - No title or visitor dimension tables: TMDB ids are enough, and names come from the cached TMDB details.
 - **Web (`src/lib/analytics.ts`):** one event per `navigator.sendBeacon` (fetch `keepalive` fallback), nothing under GPC/DNT. Search: when a result is picked or the box is left, once per query. Title view: `TitleViewBeacon`, once per title + country. Country change: from `CountryPicker`. Service click: catalog card links in `OfferTabs`.
-- **Planned (milestone 3):** nightly rollups in `catalog-sync` (daily title stats, zero-result queries), deletion of raw events older than `ANALYTICS_RETENTION_DAYS` (90), trending score `views_24h + 3 × clicks_24h` (time-decayed), `GET /v1/stats/trending` behind an admin key.
+- **Nightly maintenance** (`app/analytics/rollup.py`, run by `catalog-sync` after the catalog sync, or by hand: `python -m app.catalog analytics`): rolls up every finished UTC day that has raw events and no rollup (yesterday is always rebuilt; re-running replaces a day's rows) into `analytics_daily` (visitors, searches, zero-result searches, views, clicks, country changes), `title_daily` (per title + country: views, clicks, visitors) and `search_daily` (per normalized query + language: searches, zero results; filtered queries aren't listed). Then deletes raw events older than `ANALYTICS_RETENTION_DAYS` (90) whole days. Rollups are kept. A failure is logged and never stops the catalog scheduler.
+- **Admin stats** (header `X-Admin-Key` = `ANALYTICS_ADMIN_KEY`; unset key → always 401; no database → 503 `stats_unavailable`), read from raw events so today counts:
+  - `GET /v1/stats/trending?country=&lang=&limit=`: score = views + 3 × clicks over 72 h, weighted 1 / 0.5 / 0.25 for the last 24 h / the day before / the day before that; titles and posters from cached TMDB details (null if TMDB fails).
+  - `GET /v1/stats/searches?days=&limit=`: totals, most searched queries and queries that most often found nothing (data gaps).
 - No monthly partitions for now: at this scale an `occurred_at` index and a nightly delete are enough.
 
 ---
@@ -205,7 +209,7 @@ Touch targets ≥ 44 px, safe-area insets, `inputmode="search"`. **Planned (Phas
 | **4b. My services** ✅ | `/v1/services`, picker, device cookie, title pages lead with the visitor's services | Tick once, every title page leads with them |
 | **4c. Nightly sync** ✅ | `catalog-sync` service, catch-up, `status` health check | Catalogs refresh without manual runs |
 | **4d. More Israeli sources** | Cinematheque VOD ✅; matcher overrides + review CLI ✅; Cellcom tv+ showcase ✅ (yes/Sting+ block our client); Disney+ estimate tuned from the checklist (waiting on the owner) | More Israeli titles, fewer wrong matches |
-| **5. Analytics** | Event tables, batched writer, beacon events, rollups, `/v1/stats/trending` | Events land; trending returns expected titles |
+| **5. Analytics** ✅ | Event tables, batched writer, beacon events, rollups, `/v1/stats/trending` | Events land; trending returns expected titles |
 | **6. Polish** | Motion, transitions, PWA, OG images, a11y audit, Playwright E2E, Lighthouse ≥ 90 | Design QA on iOS Safari, Android Chrome, desktop |
 | **7. Launch** | Deploy (incl. catalog-sync), Sentry, uptime, consent banner, TMDB commercial-license / JustWatch compliance review, production XFF trust | Public URL live |
 

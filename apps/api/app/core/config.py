@@ -45,6 +45,8 @@ class Settings(BaseSettings):
     # days; daily rollups are kept.
     analytics_enabled: bool = True
     analytics_retention_days: int = 90
+    # Key for the admin-only stats endpoints (header X-Admin-Key). Unset: they answer 401.
+    analytics_admin_key: SecretStr | None = None
 
     countries_file: Path = APP_DIR / "config" / "countries.yaml"
 

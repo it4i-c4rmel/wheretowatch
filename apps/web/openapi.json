@@ -434,6 +434,218 @@
           }
         }
       }
+    },
+    "/v1/stats/trending": {
+      "get": {
+        "tags": [
+          "analytics"
+        ],
+        "summary": "Stats Trending",
+        "description": "Admin only: titles trending over the last 72 hours (views + 3 x service clicks).",
+        "operationId": "stats_trending_v1_stats_trending_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 10,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "UI locale: en, he",
+              "default": "en",
+              "title": "Lang"
+            },
+            "description": "UI locale: en, he"
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 2
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional country filter",
+              "title": "Country"
+            },
+            "description": "Optional country filter"
+          },
+          {
+            "name": "x-admin-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "ANALYTICS_ADMIN_KEY",
+              "title": "X-Admin-Key"
+            },
+            "description": "ANALYTICS_ADMIN_KEY"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrendingResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong X-Admin-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No analytics database",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/stats/searches": {
+      "get": {
+        "tags": [
+          "analytics"
+        ],
+        "summary": "Stats Searches",
+        "description": "Admin only: most searched queries, and queries that found nothing (data gaps).",
+        "operationId": "stats_searches_v1_stats_searches_get",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 90,
+              "minimum": 1,
+              "default": 7,
+              "title": "Days"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "x-admin-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "ANALYTICS_ADMIN_KEY",
+              "title": "X-Admin-Key"
+            },
+            "description": "ANALYTICS_ADMIN_KEY"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchStatsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong X-Admin-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No analytics database",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -853,6 +1065,36 @@
         ],
         "title": "Price"
       },
+      "QueryCount": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "title": "Query",
+            "description": "Normalized query text"
+          },
+          "language": {
+            "type": "string",
+            "title": "Language",
+            "description": "TMDB language searched, e.g. he-IL"
+          },
+          "searches": {
+            "type": "integer",
+            "title": "Searches"
+          },
+          "zero_results": {
+            "type": "integer",
+            "title": "Zero Results"
+          }
+        },
+        "type": "object",
+        "required": [
+          "query",
+          "language",
+          "searches",
+          "zero_results"
+        ],
+        "title": "QueryCount"
+      },
       "SearchEventIn": {
         "properties": {
           "type": {
@@ -994,6 +1236,47 @@
           "results"
         ],
         "title": "SearchResponse"
+      },
+      "SearchStatsResponse": {
+        "properties": {
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          },
+          "searches": {
+            "type": "integer",
+            "title": "Searches"
+          },
+          "zero_result_searches": {
+            "type": "integer",
+            "title": "Zero Result Searches"
+          },
+          "top": {
+            "items": {
+              "$ref": "#/components/schemas/QueryCount"
+            },
+            "type": "array",
+            "title": "Top",
+            "description": "Most searched queries"
+          },
+          "zero_result": {
+            "items": {
+              "$ref": "#/components/schemas/QueryCount"
+            },
+            "type": "array",
+            "title": "Zero Result",
+            "description": "Queries that most often found nothing: titles people want that TMDB lacks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "days",
+          "searches",
+          "zero_result_searches",
+          "top",
+          "zero_result"
+        ],
+        "title": "SearchStatsResponse"
       },
       "ServiceClickEventIn": {
         "properties": {
@@ -1293,6 +1576,107 @@
           "offers_count"
         ],
         "title": "TitleViewEventIn"
+      },
+      "TrendingItem": {
+        "properties": {
+          "media_type": {
+            "type": "string",
+            "enum": [
+              "movie",
+              "tv"
+            ],
+            "title": "Media Type"
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "In the requested language; null if TMDB failed"
+          },
+          "poster_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poster Url"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score",
+            "description": "Views + 3 x clicks; the last 24 h count 1, then 0.5, 0.25"
+          },
+          "views_24h": {
+            "type": "integer",
+            "title": "Views 24H"
+          },
+          "clicks_24h": {
+            "type": "integer",
+            "title": "Clicks 24H"
+          }
+        },
+        "type": "object",
+        "required": [
+          "media_type",
+          "id",
+          "score",
+          "views_24h",
+          "clicks_24h"
+        ],
+        "title": "TrendingItem"
+      },
+      "TrendingResponse": {
+        "properties": {
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country",
+            "description": "Country filter, or null for all countries"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          },
+          "window_hours": {
+            "type": "integer",
+            "title": "Window Hours"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TrendingItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "country",
+          "generated_at",
+          "window_hours",
+          "items"
+        ],
+        "title": "TrendingResponse"
       },
       "ValidationError": {
         "properties": {

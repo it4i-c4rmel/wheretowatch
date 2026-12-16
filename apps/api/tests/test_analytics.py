@@ -1,22 +1,32 @@
 """Analytics: privacy helpers, the batched writer and POST /v1/events (SQLite, no network)."""
 
 from collections.abc import AsyncIterator, Iterator
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import fakeredis
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import StaticPool
 
-from app.analytics import privacy
+from app.analytics import privacy, rollup
 from app.analytics.writer import EventWriter
 from app.core.cache import Cache
 from app.core.config import Settings
-from app.db.models import Base, CountryChange, SearchEvent, ServiceClick, TitleView
+from app.db.models import (
+    AnalyticsDaily,
+    Base,
+    CountryChange,
+    SearchDaily,
+    SearchEvent,
+    ServiceClick,
+    TitleDaily,
+    TitleView,
+)
 from app.db.session import make_sessionmaker
 from app.main import create_app
 from tests.conftest import FakeTmdb
@@ -305,3 +315,221 @@ def test_invalid_batches_are_rejected(api: TestClient, change: dict[str, Any]) -
 def test_without_a_database_events_are_accepted_and_dropped(client: TestClient) -> None:
     assert client.app.state.events is None
     assert client.post("/v1/events", json=BATCH).status_code == 204
+
+
+# --- rollups and retention ---------------------------------------------------------
+
+
+def ev(model: type[Base], at: datetime, visitor: str | None = "v1", **values: Any) -> Any:
+    common = {"ui_locale": "en", "country_code": "IL", "device": "mobile"}
+    return model(occurred_at=at, visitor_hash=visitor, **(common | values))
+
+
+def tv(at: datetime, tmdb_id: int = 238, visitor: str | None = "v1", country: str = "IL") -> Any:
+    return ev(
+        TitleView,
+        at,
+        visitor,
+        media_type="movie",
+        tmdb_id=tmdb_id,
+        available=True,
+        offers_count=1,
+        country_code=country,
+    )
+
+
+def click(at: datetime, tmdb_id: int = 238, country: str = "IL") -> Any:
+    return ev(
+        ServiceClick,
+        at,
+        media_type="movie",
+        tmdb_id=tmdb_id,
+        offer_key="catalog:lev_vod",
+        offer_type="rent",
+        country_code=country,
+    )
+
+
+def srch(at: datetime, query: str | None, results: int, visitor: str = "v1") -> Any:
+    return ev(
+        SearchEvent, at, visitor, query_norm=query, query_language="en-US", result_count=results
+    )
+
+
+async def seed(engine: AsyncEngine, *rows: Any) -> None:
+    async with make_sessionmaker(engine)() as session:
+        session.add_all(rows)
+        await session.commit()
+
+
+D1 = datetime(2026, 12, 14, 10, 0, tzinfo=UTC)
+D2 = datetime(2026, 12, 15, 23, 59, tzinfo=UTC)
+
+
+@pytest.mark.anyio
+async def test_rollup_per_day_title_and_query(engine: AsyncEngine) -> None:
+    await seed(
+        engine,
+        tv(D1, visitor="a"),
+        tv(D1, visitor="a"),
+        tv(D1, visitor="b"),
+        click(D1),
+        srch(D1, "godfather", 8, "a"),
+        srch(D1, "zzqx", 0, "c"),
+        srch(D1, "zzqx", 0, "c"),
+        srch(D1, None, 0, "c"),  # filtered as personal: counted, never listed
+        tv(D2, tmdb_id=550, visitor="d", country="US"),
+        tv(NOW, visitor="e"),  # today: not finished, not rolled up
+    )
+    result = await rollup.run_maintenance(make_sessionmaker(engine), NOW, 90)
+    assert result.days_rolled_up == [D1.date(), D2.date()] and result.deleted == 0
+
+    daily = {r.day: r for r in await all_rows_by(engine, AnalyticsDaily)}
+    d1 = daily[D1.date()]
+    assert (d1.visitors, d1.searches, d1.zero_result_searches) == (4, 4, 3)  # v1, a, b, c
+    assert (d1.title_views, d1.service_clicks, d1.country_changes) == (3, 1, 0)
+    assert daily[D2.date()].title_views == 1
+
+    titles = {(r.day, r.tmdb_id, r.country_code): r for r in await all_rows_by(engine, TitleDaily)}
+    godfather = titles[(D1.date(), 238, "IL")]
+    assert (godfather.views, godfather.clicks, godfather.visitors) == (3, 1, 2)
+    assert titles[(D2.date(), 550, "US")].views == 1
+
+    queries = {(r.day, r.query_norm): r for r in await all_rows_by(engine, SearchDaily)}
+    assert set(queries) == {(D1.date(), "godfather"), (D1.date(), "zzqx")}
+    assert (queries[(D1.date(), "zzqx")].searches, queries[(D1.date(), "zzqx")].zero_results) == (
+        2,
+        2,
+    )
+
+
+@pytest.mark.anyio
+async def test_rollup_is_repeatable_and_catches_up(engine: AsyncEngine) -> None:
+    sessions = make_sessionmaker(engine)
+    await seed(engine, tv(D1), tv(D2))
+    first = await rollup.run_maintenance(sessions, NOW, 90)
+    await seed(engine, tv(D2))  # a late event for yesterday
+    again = await rollup.run_maintenance(sessions, NOW, 90)
+    assert first.days_rolled_up == [D1.date(), D2.date()]
+    assert again.days_rolled_up == [D2.date()]  # yesterday is always rebuilt, D1 is done
+    daily = {r.day: r.title_views for r in await all_rows_by(engine, AnalyticsDaily)}
+    assert daily == {D1.date(): 1, D2.date(): 2}
+
+
+@pytest.mark.anyio
+async def test_old_raw_events_are_deleted_after_their_rollup(engine: AsyncEngine) -> None:
+    old = NOW - timedelta(days=91)
+    await seed(engine, tv(old), srch(old, "old", 1), tv(NOW - timedelta(days=89)))
+    result = await rollup.run_maintenance(make_sessionmaker(engine), NOW, 90)
+    assert result.deleted == 2
+    assert await count(engine, TitleView) == 1
+    daily = {r.day: r for r in await all_rows_by(engine, AnalyticsDaily)}
+    assert daily[old.date()].title_views == 1  # the rollup outlives the raw events
+
+
+async def all_rows_by(engine: AsyncEngine, model: type[Base]) -> list[Any]:
+    async with make_sessionmaker(engine)() as session:
+        return list(await session.scalars(select(model)))
+
+
+# --- stats endpoints ---------------------------------------------------------------
+
+ADMIN = {"x-admin-key": "test-admin-key"}
+
+
+@pytest.fixture
+def stats_api(
+    settings: Settings, fake_tmdb: FakeTmdb, engine: AsyncEngine, anyio_backend: str
+) -> Iterator[TestClient]:
+    fake_tmdb.add_fixture("/3/movie/27205", "movie_27205_en-US.json")
+    fake_tmdb.add("/3/movie/550", status=500, json_body={})  # TMDB fails for this one
+    app = create_app(
+        settings.model_copy(update={"analytics_admin_key": SecretStr("test-admin-key")}),
+        tmdb_transport=httpx2.MockTransport(fake_tmdb.handler),
+        redis=fakeredis.FakeAsyncRedis(),
+        db_engine=engine,
+    )
+    with TestClient(app) as client:
+        yield client
+
+
+@pytest.mark.parametrize("headers", [{}, {"x-admin-key": "wrong"}])
+def test_stats_need_the_admin_key(stats_api: TestClient, headers: dict[str, str]) -> None:
+    for path in ("/v1/stats/trending", "/v1/stats/searches"):
+        response = stats_api.get(path, headers=headers)
+        assert response.status_code == 401
+        assert response.json()["error"]["code"] == "unauthorized"
+
+
+def test_stats_are_closed_when_no_key_is_configured(client: TestClient) -> None:
+    response = client.get("/v1/stats/trending", headers={"x-admin-key": ""})
+    assert response.status_code == 401
+
+
+@pytest.mark.anyio
+async def test_trending_weighs_clicks_and_recency(
+    stats_api: TestClient, engine: AsyncEngine
+) -> None:
+    now = datetime.now(UTC)
+    hours = lambda h: now - timedelta(hours=h)  # noqa: E731
+    await seed(
+        engine,
+        # 27205: 2 recent views + 1 recent click = 5
+        tv(hours(1), 27205),
+        tv(hours(2), 27205),
+        click(hours(3), 27205),
+        # 550: 4 views a day ago (x0.5) + 1 two days ago (x0.25) = 2.25
+        *[tv(hours(30), 550) for _ in range(4)],
+        tv(hours(60), 550),
+        # 238: 9 views in the US, and one too old to count
+        *[tv(hours(1), 238, country="US") for _ in range(9)],
+        tv(hours(80), 27205),
+    )
+
+    il = stats_api.get("/v1/stats/trending", params={"country": "il"}, headers=ADMIN).json()
+    assert il["country"] == "IL" and il["window_hours"] == 72
+    assert [(i["id"], i["score"], i["views_24h"], i["clicks_24h"]) for i in il["items"]] == [
+        (27205, 5.0, 2, 1),
+        (550, 2.25, 0, 0),
+    ]
+    assert il["items"][0]["title"] == "Inception"
+    assert il["items"][1]["title"] is None  # TMDB failed: still listed
+
+    everywhere = stats_api.get("/v1/stats/trending", params={"limit": 1}, headers=ADMIN).json()
+    assert [i["id"] for i in everywhere["items"]] == [238]
+
+    bad = stats_api.get("/v1/stats/trending", params={"country": "FR"}, headers=ADMIN)
+    assert bad.status_code == 422
+
+
+@pytest.mark.anyio
+async def test_search_stats_show_demand_and_gaps(
+    stats_api: TestClient, engine: AsyncEngine
+) -> None:
+    now = datetime.now(UTC)
+    await seed(
+        engine,
+        *[srch(now, "inception", 5) for _ in range(3)],
+        *[srch(now, "shtisel s4", 0) for _ in range(2)],
+        srch(now, None, 0),
+        srch(now - timedelta(days=10), "old news", 0),
+    )
+    body = stats_api.get("/v1/stats/searches", headers=ADMIN).json()
+    assert (body["days"], body["searches"], body["zero_result_searches"]) == (7, 6, 3)
+    assert [(q["query"], q["searches"]) for q in body["top"]] == [
+        ("inception", 3),
+        ("shtisel s4", 2),
+    ]
+    assert [(q["query"], q["zero_results"]) for q in body["zero_result"]] == [("shtisel s4", 2)]
+
+
+def test_stats_without_a_database(settings: Settings, fake_tmdb: FakeTmdb) -> None:
+    app = create_app(
+        settings.model_copy(update={"analytics_admin_key": SecretStr("k")}),
+        tmdb_transport=httpx2.MockTransport(fake_tmdb.handler),
+        redis=fakeredis.FakeAsyncRedis(),
+    )
+    with TestClient(app) as client:
+        response = client.get("/v1/stats/searches", headers={"x-admin-key": "k"})
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "stats_unavailable"

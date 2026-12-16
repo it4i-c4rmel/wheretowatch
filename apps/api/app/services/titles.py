@@ -46,7 +46,7 @@ async def get_title(
     language = LOCALES[ui_locale].tmdb_language
 
     details, providers, catalog_offers = await asyncio.gather(
-        _details(tmdb, cache, media_type, tmdb_id, language),
+        title_details(tmdb, cache, media_type, tmdb_id, language),
         cache.get_or_set(
             f"wp:{media_type}:{tmdb_id}",
             TTL_WATCH_PROVIDERS,
@@ -58,7 +58,7 @@ async def get_title(
     overview = details.get("overview") or ""
     if not overview and language != FALLBACK_TMDB_LANGUAGE:
         # No translation of the synopsis: show the English one rather than nothing.
-        fallback = await _details(tmdb, cache, media_type, tmdb_id, FALLBACK_TMDB_LANGUAGE)
+        fallback = await title_details(tmdb, cache, media_type, tmdb_id, FALLBACK_TMDB_LANGUAGE)
         overview = fallback.get("overview") or ""
 
     palette = await get_palette(tmdb, cache, details.get("poster_path"))
@@ -76,7 +76,7 @@ async def get_title(
     )
 
 
-async def _details(
+async def title_details(
     tmdb: TmdbClient, cache: Cache, media_type: MediaType, tmdb_id: int, language: str
 ) -> dict[str, Any]:
     return await cache.get_or_set(

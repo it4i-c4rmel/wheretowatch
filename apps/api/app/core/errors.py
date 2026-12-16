@@ -24,6 +24,19 @@ def error_response(
     )
 
 
+class ApiError(Exception):
+    """An expected error with a stable code, raised from dependencies or services."""
+
+    def __init__(self, status: int, code: str, message: str) -> None:
+        super().__init__(message)
+        self.status, self.code, self.message = status, code, message
+
+
+async def _api_error(_: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, ApiError)
+    return error_response(exc.status, exc.code, exc.message)
+
+
 async def _tmdb_error(_: Request, exc: Exception) -> JSONResponse:
     if isinstance(exc, TmdbNotFoundError):
         return error_response(404, "title_not_found", "No such movie or TV show.")
@@ -38,3 +51,4 @@ async def _tmdb_error(_: Request, exc: Exception) -> JSONResponse:
 
 def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(TmdbError, _tmdb_error)
+    app.add_exception_handler(ApiError, _api_error)

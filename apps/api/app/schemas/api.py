@@ -1,5 +1,6 @@
 """Public response models: the API contract the web app is generated from."""
 
+from datetime import datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
@@ -183,6 +184,43 @@ class EventsRequest(BaseModel):
     lang: str = Field(description="UI locale")
     country: str = Field(min_length=2, max_length=2, description="Country shown to the visitor")
     events: list[EventIn] = Field(min_length=1, max_length=20)
+
+
+# --- stats (admin only) ------------------------------------------------------
+
+
+class TrendingItem(BaseModel):
+    media_type: MediaTypeOut
+    id: int
+    title: str | None = Field(None, description="In the requested language; null if TMDB failed")
+    poster_url: str | None = None
+    score: float = Field(description="Views + 3 x clicks; the last 24 h count 1, then 0.5, 0.25")
+    views_24h: int
+    clicks_24h: int
+
+
+class TrendingResponse(BaseModel):
+    country: str | None = Field(description="Country filter, or null for all countries")
+    generated_at: datetime
+    window_hours: int
+    items: list[TrendingItem]
+
+
+class QueryCount(BaseModel):
+    query: str = Field(description="Normalized query text")
+    language: str = Field(description="TMDB language searched, e.g. he-IL")
+    searches: int
+    zero_results: int
+
+
+class SearchStatsResponse(BaseModel):
+    days: int
+    searches: int
+    zero_result_searches: int
+    top: list[QueryCount] = Field(description="Most searched queries")
+    zero_result: list[QueryCount] = Field(
+        description="Queries that most often found nothing: titles people want that TMDB lacks"
+    )
 
 
 # --- errors ------------------------------------------------------------------

@@ -5,6 +5,7 @@ uv run python -m app.catalog sync freetv       # one source
 uv run python -m app.catalog match --retry-unmatched
 uv run python -m app.catalog status            # last run per source, item counts
 uv run python -m app.catalog schedule          # nightly sync (the catalog-sync service)
+uv run python -m app.catalog analytics         # analytics rollups + retention delete (also nightly)
 
 Reviewing matches by hand (decisions are kept through every sync):
 uv run python -m app.catalog review list [--ties] [--source freetv] [--limit 20]
@@ -24,6 +25,7 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from app.analytics.rollup import run_maintenance
 from app.clients.polite_http import PoliteHttp
 from app.clients.tmdb import TmdbClient
 from app.core.config import get_settings
@@ -159,6 +161,9 @@ async def main(argv: list[str]) -> int:
     match.add_argument("--limit", type=int)
     sub.add_parser("status", help="last run per source; exit code 1 if any is stale or failed")
     sub.add_parser("schedule", help="sync all sources nightly (and now, if overdue)")
+    sub.add_parser(
+        "analytics", help="roll up analytics per day and delete raw events past retention"
+    )
     _add_review_parser(sub)
     args = parser.parse_args(argv)
 
@@ -184,6 +189,14 @@ async def main(argv: list[str]) -> int:
             return 0
         if args.command == "status":
             return 0 if await print_status(sessions) else 1
+        if args.command == "analytics":
+            result = await run_maintenance(
+                sessions, datetime.now(UTC), settings.analytics_retention_days
+            )
+            print(
+                f"rolled up {len(result.days_rolled_up)} day(s), deleted {result.deleted} event(s)"
+            )
+            return 0
         if args.command == "review":
             try:
                 await run_review(args, sessions, tmdb)
@@ -198,6 +211,13 @@ async def main(argv: list[str]) -> int:
 
         async def run_once(retry_unmatched: bool) -> None:
             await run_sync(sessions, tmdb, list(SOURCES), retry_unmatched=retry_unmatched)
+            # The same nightly run keeps analytics tidy (rollups, then the retention delete).
+            try:
+                await run_maintenance(
+                    sessions, datetime.now(UTC), settings.analytics_retention_days
+                )
+            except Exception:  # analytics must never stop the catalog scheduler
+                logger.exception("analytics maintenance failed")
 
         await run_forever(run_once, sessions, list(SOURCES), at=at, tz=tz)
         return 0

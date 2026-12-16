@@ -4,27 +4,33 @@ from fastapi import APIRouter, Path, Query, Request, Response
 
 from app.clients.tmdb import MediaType
 from app.core.deps import (
+    AdminDep,
     CacheDep,
     CountryDep,
     EventsDep,
     LocaleDep,
+    OptionalCountryDep,
     RegistryDep,
     SessionsDep,
     TmdbDep,
 )
+from app.core.errors import ApiError
 from app.schemas.api import (
     CountriesResponse,
     ErrorResponse,
     EventsRequest,
     GeoResponse,
     SearchResponse,
+    SearchStatsResponse,
     ServicesResponse,
     TitleResponse,
+    TrendingResponse,
 )
 from app.services.countries import list_countries, resolve_geo
 from app.services.events import record_events
 from app.services.providers import list_services
 from app.services.search import search_titles
+from app.services.stats import search_stats, trending
 from app.services.titles import get_title
 
 router = APIRouter(prefix="/v1")
@@ -122,3 +128,54 @@ async def events(
         client_ip=request.client.host if request.client else None,
     )
     return Response(status_code=204, headers={"Cache-Control": "no-store"})
+
+
+_ADMIN_ERRORS: dict[int | str, dict] = {
+    401: {"model": ErrorResponse, "description": "Missing or wrong X-Admin-Key"},
+    503: {"model": ErrorResponse, "description": "No analytics database"},
+}
+
+
+def _stats_sessions(sessions):
+    if sessions is None:
+        raise ApiError(503, "stats_unavailable", "Analytics data is not available.")
+    return sessions
+
+
+@router.get(
+    "/stats/trending",
+    response_model=TrendingResponse,
+    tags=["analytics"],
+    dependencies=[AdminDep],
+    responses=_ADMIN_ERRORS,
+)
+async def stats_trending(
+    response: Response,
+    tmdb: TmdbDep,
+    cache: CacheDep,
+    sessions: SessionsDep,
+    lang: LocaleDep,
+    country: OptionalCountryDep,
+    limit: Annotated[int, Query(ge=1, le=50)] = 10,
+) -> TrendingResponse:
+    """Admin only: titles trending over the last 72 hours (views + 3 x service clicks)."""
+    response.headers["Cache-Control"] = "private, no-store"
+    return await trending(_stats_sessions(sessions), tmdb, cache, country, lang, limit)
+
+
+@router.get(
+    "/stats/searches",
+    response_model=SearchStatsResponse,
+    tags=["analytics"],
+    dependencies=[AdminDep],
+    responses=_ADMIN_ERRORS,
+)
+async def stats_searches(
+    response: Response,
+    sessions: SessionsDep,
+    days: Annotated[int, Query(ge=1, le=90)] = 7,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> SearchStatsResponse:
+    """Admin only: most searched queries, and queries that found nothing (data gaps)."""
+    response.headers["Cache-Control"] = "private, no-store"
+    return await search_stats(_stats_sessions(sessions), days, limit)

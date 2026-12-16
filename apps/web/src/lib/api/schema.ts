@@ -145,6 +145,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/stats/trending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stats Trending
+         * @description Admin only: titles trending over the last 72 hours (views + 3 x service clicks).
+         */
+        get: operations["stats_trending_v1_stats_trending_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/stats/searches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stats Searches
+         * @description Admin only: most searched queries, and queries that found nothing (data gaps).
+         */
+        get: operations["stats_searches_v1_stats_searches_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -335,6 +375,23 @@ export interface components {
             /** Currency */
             currency: string;
         };
+        /** QueryCount */
+        QueryCount: {
+            /**
+             * Query
+             * @description Normalized query text
+             */
+            query: string;
+            /**
+             * Language
+             * @description TMDB language searched, e.g. he-IL
+             */
+            language: string;
+            /** Searches */
+            searches: number;
+            /** Zero Results */
+            zero_results: number;
+        };
         /**
          * SearchEventIn
          * @description A finished search: sent when the visitor picks a result or leaves the search box.
@@ -392,6 +449,25 @@ export interface components {
             total_pages: number;
             /** Results */
             results: components["schemas"]["SearchItem"][];
+        };
+        /** SearchStatsResponse */
+        SearchStatsResponse: {
+            /** Days */
+            days: number;
+            /** Searches */
+            searches: number;
+            /** Zero Result Searches */
+            zero_result_searches: number;
+            /**
+             * Top
+             * @description Most searched queries
+             */
+            top: components["schemas"]["QueryCount"][];
+            /**
+             * Zero Result
+             * @description Queries that most often found nothing: titles people want that TMDB lacks
+             */
+            zero_result: components["schemas"]["QueryCount"][];
         };
         /**
          * ServiceClickEventIn
@@ -525,6 +601,49 @@ export interface components {
             available: boolean;
             /** Offers Count */
             offers_count: number;
+        };
+        /** TrendingItem */
+        TrendingItem: {
+            /**
+             * Media Type
+             * @enum {string}
+             */
+            media_type: "movie" | "tv";
+            /** Id */
+            id: number;
+            /**
+             * Title
+             * @description In the requested language; null if TMDB failed
+             */
+            title?: string | null;
+            /** Poster Url */
+            poster_url?: string | null;
+            /**
+             * Score
+             * @description Views + 3 x clicks; the last 24 h count 1, then 0.5, 0.25
+             */
+            score: number;
+            /** Views 24H */
+            views_24h: number;
+            /** Clicks 24H */
+            clicks_24h: number;
+        };
+        /** TrendingResponse */
+        TrendingResponse: {
+            /**
+             * Country
+             * @description Country filter, or null for all countries
+             */
+            country: string | null;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /** Window Hours */
+            window_hours: number;
+            /** Items */
+            items: components["schemas"]["TrendingItem"][];
         };
         /** ValidationError */
         ValidationError: {
@@ -828,6 +947,115 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stats_trending_v1_stats_trending_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                /** @description UI locale: en, he */
+                lang?: string;
+                /** @description Optional country filter */
+                country?: string | null;
+            };
+            header?: {
+                /** @description ANALYTICS_ADMIN_KEY */
+                "x-admin-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrendingResponse"];
+                };
+            };
+            /** @description Missing or wrong X-Admin-Key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description No analytics database */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    stats_searches_v1_stats_searches_get: {
+        parameters: {
+            query?: {
+                days?: number;
+                limit?: number;
+            };
+            header?: {
+                /** @description ANALYTICS_ADMIN_KEY */
+                "x-admin-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchStatsResponse"];
+                };
+            };
+            /** @description Missing or wrong X-Admin-Key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description No analytics database */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

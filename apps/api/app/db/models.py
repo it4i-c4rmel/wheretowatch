@@ -6,12 +6,13 @@ the source inactive. The matcher links rows to TMDB titles; the title API reads 
 matched rows for the requested country.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import (
     JSON,
     BigInteger,
     Boolean,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -170,3 +171,43 @@ class ServiceClick(_Event, Base):
     tmdb_id: Mapped[int] = mapped_column(Integer)
     offer_key: Mapped[str] = mapped_column(String(60))
     offer_type: Mapped[str] = mapped_column(String(10))
+
+
+# --- analytics rollups (kept after raw events are deleted) --------------------------
+# One row per UTC day, rebuilt from raw events by app.analytics.rollup (idempotent).
+
+
+class AnalyticsDaily(Base):
+    __tablename__ = "analytics_daily"
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    visitors: Mapped[int] = mapped_column(Integer)
+    searches: Mapped[int] = mapped_column(Integer)
+    zero_result_searches: Mapped[int] = mapped_column(Integer)
+    title_views: Mapped[int] = mapped_column(Integer)
+    service_clicks: Mapped[int] = mapped_column(Integer)
+    country_changes: Mapped[int] = mapped_column(Integer)
+
+
+class TitleDaily(Base):
+    __tablename__ = "title_daily"
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    media_type: Mapped[str] = mapped_column(String(10), primary_key=True)
+    tmdb_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    country_code: Mapped[str] = mapped_column(String(2), primary_key=True)
+    views: Mapped[int] = mapped_column(Integer)
+    clicks: Mapped[int] = mapped_column(Integer)
+    visitors: Mapped[int] = mapped_column(Integer)
+
+
+class SearchDaily(Base):
+    """Searches per normalized query (queries filtered out as personal aren't here)."""
+
+    __tablename__ = "search_daily"
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    query_norm: Mapped[str] = mapped_column(String(100), primary_key=True)
+    query_language: Mapped[str] = mapped_column(String(5), primary_key=True)
+    searches: Mapped[int] = mapped_column(Integer)
+    zero_results: Mapped[int] = mapped_column(Integer)

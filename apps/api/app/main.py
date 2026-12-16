@@ -79,6 +79,7 @@ def create_app(
         lifespan=lifespan,
     )
 
+    app.state.settings = settings
     install_rate_limit(app, settings.rate_limit_per_minute)
     app.add_middleware(
         CORSMiddleware,
