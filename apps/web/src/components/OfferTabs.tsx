@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useRef, useState } from "react";
 
+import { type TitleRef, track } from "@/lib/analytics";
 import type { Offer, OfferGroups } from "@/lib/api/client";
 import { mineFirst, preferredKind } from "@/lib/my-services";
 import type { OfferKind } from "@/lib/title";
@@ -15,11 +16,14 @@ type Props = {
   offers: OfferGroups;
   /** Non-empty groups, in display order. */
   kinds: OfferKind[];
+  /** The title and country shown, for anonymous click counts on service links. */
+  context?: { title: TitleRef; country: string };
 };
 
 /** Stream · Rent · Buy · Free tabs (WAI-ARIA tabs, arrow keys follow reading direction). */
-export function OfferTabs({ offers, kinds }: Props) {
+export function OfferTabs({ offers, kinds, context }: Props) {
   const t = useTranslations("Offers");
+  const locale = useLocale();
   const id = useId();
   const { mine } = useMyServices();
   // Order and first tab follow the services the visitor had when the page loaded, so
@@ -96,7 +100,20 @@ export function OfferTabs({ offers, kinds }: Props) {
         className="mt-5 grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-3"
       >
         {mineFirst(offers[current] ?? [], pinned).map((offer) => (
-          <ProviderCard key={offer.key} offer={offer} />
+          <ProviderCard
+            key={offer.key}
+            offer={offer}
+            onOpen={
+              context &&
+              (() =>
+                track(locale, context.country, {
+                  type: "service_click",
+                  title: context.title,
+                  offer_key: offer.key,
+                  offer_type: current,
+                }))
+            }
+          />
         ))}
       </div>
       {(offers[current] ?? []).some((offer) => offer.estimated) && (
@@ -106,7 +123,7 @@ export function OfferTabs({ offers, kinds }: Props) {
   );
 }
 
-function ProviderCard({ offer }: { offer: Offer }) {
+function ProviderCard({ offer, onOpen }: { offer: Offer; onOpen?: () => void }) {
   const t = useTranslations("Offers");
   const tm = useTranslations("MyServices");
   const locale = useLocale();
@@ -171,6 +188,7 @@ function ProviderCard({ offer }: { offer: Offer }) {
           href={offer.url}
           target="_blank"
           rel="noopener noreferrer"
+          onClick={onOpen}
           className={`${inner} transition hover:bg-white/[0.06] active:scale-[0.98]`}
         >
           {body}

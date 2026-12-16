@@ -11,8 +11,10 @@ import { MyServicesPicker } from "@/components/MyServicesPicker";
 import { OfferTabs } from "@/components/OfferTabs";
 import { SearchCombobox } from "@/components/SearchCombobox";
 import { TitleCountryPicker } from "@/components/TitleCountryPicker";
+import { TitleViewBeacon } from "@/components/TitleViewBeacon";
 import type { Locale } from "@/i18n/locales";
 import { Link, redirect } from "@/i18n/navigation";
+import { countOffers } from "@/lib/analytics";
 import { ApiRequestError, type TitleResponse } from "@/lib/api/client";
 import { getTitle, resolveCountry } from "@/lib/api/server";
 import { ambientColors, nonEmptyKinds, parseTitleParams, splitRuntime } from "@/lib/title";
@@ -92,9 +94,16 @@ export default async function TitlePage({ params, searchParams }: Props) {
   const options = withFlags(ctx.countries);
   const countryName = ctx.countries.find((c) => c.code === ctx.country)?.name ?? ctx.country;
   const [ambient1, ambient2] = ambientColors(title.palette ?? []);
+  const titleRef = { media_type: title.media_type, id: title.id };
 
   return (
     <main className="relative w-full flex-1">
+      <TitleViewBeacon
+        title={titleRef}
+        country={ctx.country}
+        available={title.availability.has_offers}
+        offersCount={countOffers(title.availability.offers)}
+      />
       {ambient1 && (
         <div
           aria-hidden="true"
@@ -180,6 +189,7 @@ export default async function TitlePage({ params, searchParams }: Props) {
               key={ctx.country}
               offers={title.availability.offers}
               kinds={nonEmptyKinds(title.availability.offers)}
+              context={{ title: titleRef, country: ctx.country }}
             />
           ) : (
             <NoOffers

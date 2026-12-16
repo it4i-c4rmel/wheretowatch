@@ -152,7 +152,7 @@ Anonymous and append-only. Privacy choices are the owner's (2026-12-16): **cooki
   - `country_changes(from_code, was_auto_detected)` (`country_code` is the new country)
   - `service_clicks(media_type, tmdb_id, offer_key, offer_type)`: only for links we show (catalog services).
   - No title or visitor dimension tables: TMDB ids are enough, and names come from the cached TMDB details.
-- **Planned (milestone 2):** the web app sends the events with `navigator.sendBeacon` (skipped when the browser sends GPC/DNT).
+- **Web (`src/lib/analytics.ts`):** one event per `navigator.sendBeacon` (fetch `keepalive` fallback), nothing under GPC/DNT. Search: when a result is picked or the box is left, once per query. Title view: `TitleViewBeacon`, once per title + country. Country change: from `CountryPicker`. Service click: catalog card links in `OfferTabs`.
 - **Planned (milestone 3):** nightly rollups in `catalog-sync` (daily title stats, zero-result queries), deletion of raw events older than `ANALYTICS_RETENTION_DAYS` (90), trending score `views_24h + 3 × clicks_24h` (time-decayed), `GET /v1/stats/trending` behind an admin key.
 - No monthly partitions for now: at this scale an `occurred_at` index and a nightly delete are enough.
 

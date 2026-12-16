@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 
 import { useRouter } from "@/i18n/navigation";
+import { track } from "@/lib/analytics";
 import { ApiRequestError, type SearchItem } from "@/lib/api/client";
 import { MIN_QUERY_LENGTH, searchTitles } from "@/lib/api/search";
 import { highlight } from "@/lib/highlight";
@@ -41,6 +42,8 @@ export function SearchCombobox({ country, compact = false }: Props) {
   const [open, setOpen] = useState(false);
   const [fetched, setFetched] = useState<Fetched | null>(null);
   const [activeState, setActiveState] = useState({ key: "", index: -1 });
+  // The last search reported to analytics, so one search is counted once.
+  const reported = useRef("");
 
   const trimmed = query.trim();
   const tooShort = trimmed.length < MIN_QUERY_LENGTH;
@@ -82,8 +85,21 @@ export function SearchCombobox({ country, compact = false }: Props) {
     setActiveState({ key, index });
   }
 
+  /** One anonymous event per finished search: a result picked, or the box left. */
+  function report(chosen?: SearchItem) {
+    if (status !== "done" || reported.current === key) return;
+    reported.current = key;
+    track(locale, country, {
+      type: "search",
+      query: trimmed,
+      result_count: shown.length,
+      chosen: chosen ? { media_type: chosen.media_type, id: chosen.id } : null,
+    });
+  }
+
   function select(item: SearchItem | undefined) {
     if (!item) return;
+    report(item);
     setOpen(false);
     inputRef.current?.blur();
     startNavigation(() => {
@@ -171,7 +187,11 @@ export function SearchCombobox({ country, compact = false }: Props) {
               e.currentTarget.scrollIntoView({ block: "start", behavior: "smooth" });
             }
           }}
-          onBlur={() => setOpen(false)}
+          onBlur={() => {
+            setOpen(false);
+            // Switching to another window or tab isn't leaving the search.
+            if (document.hasFocus()) report();
+          }}
           onKeyDown={onKeyDown}
           className={`placeholder:text-fg-subtle min-w-0 flex-1 scroll-mt-4 bg-transparent outline-none ${
             compact ? "min-h-10 text-base" : "min-h-11 text-lg"

@@ -1,8 +1,9 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useId, useRef, useState } from "react";
 
+import { track } from "@/lib/analytics";
 import { rememberCountry } from "@/lib/country";
 
 import type { CountryOption } from "./Flag";
@@ -29,6 +30,9 @@ export function CountryPicker({ options, value, detected, onChange, pending = fa
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [filter, setFilter] = useState("");
+  const locale = useLocale();
+  // Until the visitor picks one, the country was chosen for them (detected or default).
+  const [autoChosen, setAutoChosen] = useState(detected !== null);
 
   const current = options.find((o) => o.code === value) ?? options[0];
   const needle = filter.trim().toLocaleLowerCase();
@@ -47,6 +51,8 @@ export function CountryPicker({ options, value, detected, onChange, pending = fa
     dialog.current?.close();
     if (code === value) return;
     rememberCountry(code);
+    track(locale, code, { type: "country_change", from_country: value, auto_detected: autoChosen });
+    setAutoChosen(false);
     onChange(code);
   }
 
