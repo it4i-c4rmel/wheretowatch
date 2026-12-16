@@ -1,0 +1,84 @@
+# WhereToWatch — guide for Claude
+
+A mobile-first web app. A user searches a movie or TV show, picks a country, and sees every platform where it can be streamed, rented or bought there, with links to each. English (LTR) and Hebrew (RTL). Anonymous usage analytics feed future trending dashboards.
+
+## Workflow rules (always)
+
+1. **Before changing anything, read `PLAN.md` (architecture) and `PROGRESS.md` (status, decisions, next steps).** They outlive conversation context; trust them over memory.
+2. **After completing a milestone or logical feature:** update `PROGRESS.md` (move tasks to done, record any decision in "Decisions", refresh "Next steps"), then make a clean, descriptive Git commit.
+3. If a decision changes the architecture, update `PLAN.md` too and log why in `PROGRESS.md`.
+4. All changes are tracked in Git. One logical change per commit, message in the imperative ("Add TMDB client with retries"), with a short body explaining why when it isn't obvious. Never commit `.env` or secrets.
+5. Run the checks for every app you touched before committing (see Commands).
+
+## Architecture rules
+
+- **Backend is Python** (FastAPI). All third-party API calls (TMDB, deep-link providers) happen server-side; the browser never sees API keys.
+- **TMDB is the source of truth** for search, metadata, images and per-country availability. Show the JustWatch/TMDB attribution wherever availability data appears.
+- **Countries are config-driven.** The MVP enables only **IL, US and GB** (GB is the ISO code for the UK) in `apps/api/app/config/countries.yaml`. Never hardcode a country list in code or in the frontend; validate every `country` parameter against the registry (422 otherwise). Adding a country is a YAML change only.
+- **Locales are config-driven** too: `en` (LTR, TMDB `en-US`) and `he` (RTL, TMDB `he-IL`). Adding a language means a registry entry plus a messages file.
+- **Hebrew search:** if a query contains Hebrew characters, search TMDB with `he-IL`; otherwise use the UI locale's TMDB language. Normalize queries (NFKC, lowercase, collapse whitespace, strip niqqud) for cache keys and analytics.
+- **Caching:** Redis, keys and TTLs as in `PLAN.md` §2. One TMDB watch-providers call covers every country, so cache per title, not per country. If Redis is down, the API still serves, uncached.
+- **Outbound provider links** go through `GET /go/{token}` (click logged server-side, then 302). Link types: `deep`, `search`, `tmdb`.
+- **Analytics writes never block a response** (background tasks). No raw IPs stored; visitors are anonymous IDs.
+- **Frontend layout uses CSS logical properties only** (`ms-`, `pe-`, `start-`, `text-start`, `inset-inline`); never `ml-`, `pl-`, `left-`. Titles render in `<bdi>`/`dir="auto"`. Flags are SVG, not emoji (Windows doesn't render flag emoji).
+
+## Tech stack
+
+| Area | Choice |
+|---|---|
+| API | Python 3.12, FastAPI, Pydantic v2 + pydantic-settings, httpx (async), redis-py asyncio, uv |
+| API tests | pytest, respx (mock TMDB), `httpx2` for Starlette's TestClient, ruff |
+| Web | Next.js 16 App Router, React 19, TypeScript 6.0, pnpm 12, Node 26 |
+| Data | PostgreSQL 16 (analytics), Redis 7 (cache, rate limits) |
+| Infra | Docker Compose locally; GitHub Actions CI (`.github/workflows/ci.yml`) |
+
+## Folder structure
+
+```
+apps/api/
+  app/main.py              create_app(): middleware, routers, lifespan
+  app/config/              countries.yaml (country registry)
+  app/core/                config.py (Settings), cache.py, http.py, i18n.py ...
+  app/clients/             tmdb.py (only place that talks to TMDB)
+  app/services/            business logic (search, titles, countries, geo, palette)
+  app/schemas/             Pydantic response models (the public API contract)
+  app/routers/             thin HTTP layer: validate -> service -> schema
+  tests/                   pytest; fixtures/ holds recorded TMDB JSON
+apps/web/
+  src/app/                 Next.js routes (locale routing arrives in Phase 2)
+  src/lib/                 api client and helpers
+PLAN.md  PROGRESS.md  docker-compose.yml  .env.example
+```
+
+Layering: routers → services → clients. Routers hold no business logic; only `clients/` make outbound HTTP calls.
+
+## Commands
+
+Run from the repo root on Windows (PowerShell) unless noted.
+
+```powershell
+docker compose up -d postgres redis          # infra only, for local dev
+docker compose up --build                     # full stack: web :3000, api :8000
+docker compose down
+```
+
+API (`apps/api`):
+```powershell
+uv sync
+uv run uvicorn app.main:app --reload          # http://localhost:8000/docs
+uv run ruff check . ; uv run ruff format --check . ; uv run pytest
+```
+
+Web (`apps/web`):
+```powershell
+pnpm install
+pnpm dev                                       # http://localhost:3000
+pnpm lint ; pnpm typecheck ; pnpm format:check ; pnpm build
+```
+
+## Environment
+
+- Copy `.env.example` to `.env` (git-ignored). `TMDB_API_READ_TOKEN` is the TMDB v4 "API Read Access Token".
+- pnpm enforces a minimum package age (supply-chain policy). Don't bypass it with `minimumReleaseAgeExclude`; pick a slightly older version instead.
+- ESLint is pinned to 9 (Next's lint plugins don't support 10). TypeScript is pinned to `~6.0` (Next's ESLint config requires `<6.1`).
+- On Windows, if Docker says the Virtual Machine Platform is disabled while a Windows update is pending, use **Update and restart**; a plain restart doesn't apply queued features.
