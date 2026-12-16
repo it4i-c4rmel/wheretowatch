@@ -9,7 +9,7 @@ You're continuing work on **WhereToWatch** in this repository. Nothing is in you
 **Where things stand (2026-12-16, latest commit "Add Cellcom tv+ as a partial Israeli catalog source"):**
 - Phases 0–4c are done: search, title pages in English and Hebrew, country picker, "My services", and Israeli catalogs synced nightly by the `catalog-sync` service.
 - Phase 4d is done except the Disney+ tuning, which waits on me. It added the **Cinematheque VOD** source (93 films, rent ₪19.90, a ₪0 film shown as Free), a **match review CLI** (`python -m app.catalog review list|show|ok|set|not-title|clear`; decisions are `match_status = manual` and survive syncs), a **two-language tie-break** (Lev 309 → 353 matched), and **Cellcom tv+** (partial, from its public showcase: 735 titles, 331 shown, all checked by hand) with a **documentary rule** in the matcher (a source's documentary only matches a TMDB documentary).
-- yes / Sting+ block our client (403 even for robots.txt), so they're not synced; no other Israeli service is open (see `PROGRESS.md` Next steps 3).
+- yes / Sting+ block our client (403 even for robots.txt), so they're not synced; no other Israeli service is open (see `PROGRESS.md` Next steps 3). Cellcom's showcase is only a sample of its library; a hand-kept title list was offered and declined for now.
 - Israeli sources today: FreeTV (stream), Lev VOD (rent), Cinematheque VOD (rent), Cellcom tv+ (stream, partial), Disney+ (estimate, labeled "likely").
 - Tests: API 137, web 74, all green.
 
