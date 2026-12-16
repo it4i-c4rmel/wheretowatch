@@ -13,6 +13,7 @@ from app.core.countries import CountryRegistry
 from app.core.i18n import FALLBACK_TMDB_LANGUAGE, LOCALES
 from app.schemas.api import Availability, Offer, OfferGroups, Price, TitleResponse
 from app.services.common import parse_year
+from app.services.coverage import coverage_for
 from app.services.palette import get_palette
 
 logger = logging.getLogger(__name__)
@@ -62,7 +63,7 @@ async def get_title(
         overview = fallback.get("overview") or ""
 
     palette = await get_palette(tmdb, cache, details.get("poster_path"))
-    return _build(
+    response = _build(
         tmdb,
         registry,
         media_type,
@@ -74,6 +75,8 @@ async def get_title(
         palette,
         catalog_offers,
     )
+    response.availability.coverage = coverage_for(registry, country, ui_locale)
+    return response
 
 
 async def title_details(

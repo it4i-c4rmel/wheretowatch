@@ -54,5 +54,7 @@ export type GeoResponse = Schemas["GeoResponse"];
 export type Service = Schemas["ServiceOut"];
 export type ApiError = Schemas["ErrorResponse"];
 export type MediaType = SearchItem["media_type"];
+export type Coverage = Schemas["Coverage"];
+export type CoverageService = Schemas["CoverageService"];
 export type Trending = Schemas["PublicTrendingResponse"];
 export type TrendingTitle = Schemas["PublicTrendingItem"];

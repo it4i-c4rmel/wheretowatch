@@ -1,6 +1,10 @@
 # Countries offered in the country selector, and the only values the API accepts
 # for `country`. To add a country, add an entry here (ISO 3166-1 alpha-2 code).
 # No code changes are needed. Set `enabled: false` to hide one temporarily.
+#
+# `unchecked_services`: services people in that country use whose catalogs we can't see
+# (they block automated access or need a login). Title pages list them under "check
+# these yourself", linking to each service's own website. Names are shown as written.
 
 # Used when the visitor's detected country is not enabled.
 default: US
@@ -12,6 +16,14 @@ locale_defaults:
 countries:
   - code: IL
     enabled: true
+    unchecked_services:
+      - { name_en: "yes", name_he: "yes", url: "https://www.yes.co.il/" }
+      - { name_en: "Sting+", name_he: "Sting+", url: "https://www.stingtv.co.il/" }
+      - { name_en: "HOT", name_he: "HOT", url: "https://www.hot.net.il/" }
+      - { name_en: "Partner TV", name_he: "פרטנר TV", url: "https://www.partner.co.il/" }
+      - { name_en: "Kan", name_he: "כאן", url: "https://www.kan.org.il/" }
+      - { name_en: "Reshet 13", name_he: "רשת 13", url: "https://13tv.co.il/" }
+      - { name_en: "Keshet 12 (mako)", name_he: "קשת 12 (mako)", url: "https://www.mako.co.il/" }
   - code: US
     enabled: true
   - code: GB # United Kingdom

@@ -14,9 +14,18 @@ CountryCode = Annotated[
 ]
 
 
+class UncheckedService(BaseModel):
+    """A service in a country whose catalog we can't see (visitors should check it)."""
+
+    name_en: str = Field(min_length=1)
+    name_he: str = Field(min_length=1)
+    url: str = Field(pattern=r"^https://", description="The service's own website")
+
+
 class CountryEntry(BaseModel):
     code: CountryCode
     enabled: bool = True
+    unchecked_services: list[UncheckedService] = Field(default_factory=list)
 
 
 class CountryRegistry(BaseModel):
@@ -41,6 +50,12 @@ class CountryRegistry(BaseModel):
     def enabled_codes(self) -> list[str]:
         """Enabled country codes, in file order."""
         return [c.code for c in self.countries if c.enabled]
+
+    def unchecked_services(self, code: str) -> list[UncheckedService]:
+        for entry in self.countries:
+            if entry.code == code.upper():
+                return entry.unchecked_services
+        return []
 
     def is_enabled(self, code: str) -> bool:
         return code.upper() in self.enabled_codes

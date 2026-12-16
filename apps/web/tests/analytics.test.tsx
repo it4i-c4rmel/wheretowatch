@@ -25,7 +25,7 @@ vi.mock("@/lib/api/search", async (importOriginal) => ({
 }));
 const search = vi.mocked(searchTitles);
 
-const beacon = vi.fn((_url: string, _body: Blob) => true);
+const beacon = vi.fn<(url: string, body: Blob) => boolean>(() => true);
 
 /** The events sent so far, parsed from the beacons' JSON bodies. */
 async function sent(): Promise<{ lang: string; country: string; events: unknown[] }[]> {

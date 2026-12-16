@@ -5,11 +5,11 @@ Read with `PLAN.md` (architecture). Update after every milestone: tick tasks, lo
 ## Current status
 
 - **Phase:** 5 — Analytics ✅ (events, web beacons, nightly rollups + 90-day cleanup, admin trending/search stats). Phase 4d is done except the Disney+ tuning, which waits on the owner.
-- **Last updated:** 2026-12-16 (latest commit: "Show a trending row on the home page")
+- **Last updated:** 2026-12-16 (latest commit: "Tell visitors which services we check and which they should check")
 - **Waiting on the owner:** Disney+ checklist results (`docs/disney-plus-israel-checklist.md`).
 - **Blockers:** none. TMDB token is in `.env` (personal, non-commercial developer key; never print or commit it).
 - **New session?** Paste `docs/next-session-prompt.md` (keep it current when the workflow changes).
-- **Tests:** API 183 · web 88, all green; lint, typecheck, format and build clean.
+- **Tests:** API 188 · web 92, all green; lint, typecheck, format and build clean.
 
 ### Live data (local Docker Postgres, 2026-12-16)
 | Source | Active items | Matched | Manual (by hand) | Unmatched |
@@ -168,6 +168,15 @@ Privacy choices made by the owner before building (2026-12-16): cookieless daily
 - [x] Tests: API 183 (4 new: visitor threshold, country filter, TMDB failure left out, no scores, cache, no database, database down, country validation); web 88 (3 new: links carry the country, hidden with too little data, follows the pill without showing another country's titles); 2 mutations caught (threshold 1, stale country)
 - [x] Verified in Docker + browser with temporary demo views (deleted afterwards, cache cleared): he 375 px "פופולרי עכשיו בישראל" with 5 posters, RTL scroll, no page overflow; en desktop "Trending in United States" → switch to Israel → Israeli titles; no console errors
 
+## Coverage note ("How complete is this?") ✅
+
+Owner's request (2026-12-16): be upfront about which services we know well, which we only partly see, and which we can't see at all, so visitors check those themselves.
+
+- [x] `countries.yaml` gets `unchecked_services` per country (IL: yes, Sting+, HOT, Partner TV, Kan, Reshet 13, Keshet 12 (mako), each with its homepage, https only); `app/services/coverage.py` builds `availability.coverage` (checked = full catalog sources, partial = partial/estimated sources, unchecked = config) in the UI language, with no database dependency
+- [x] Web `CoverageNote` under the offers: a summary line ("Also check yes, Sting+, HOT, and 4 more: we can't see their catalogs. How complete is this?") that opens to the three levels, with links to the partly checked and unchecked services' own sites; opened by default when nothing was found. The empty state now says "Not found on the services we check in {country}" instead of "Not available"
+- [x] Tests: API 188 (5 new: Israel's levels, Hebrew names, other countries empty, config-only with https check, title response); web 92 (4 new: summary with "N more", the three levels + links, JustWatch-only countries, Hebrew); 2 mutations caught (estimate treated as checked, summary count)
+- [x] Verified in Docker + browser: *Life Is Beautiful* in IL (he, 375 px): "לא מצאנו אותו בשירותים שאנחנו בודקים בישראל", note open, links wrap right-to-left inside the screen; *Tatami* in IL (en, desktop): note closed, opens to the three levels; *Tatami* in GB: JustWatch-only note; no console errors. Page-view rows from the check deleted
+
 ## Decisions
 
 | Date | Decision | Why |
@@ -247,6 +256,8 @@ Privacy choices made by the owner before building (2026-12-16): cookieless daily
 | 2026-12-16 | Trending weights days 1 / 0.5 / 0.25 over 72 h (not an exponential per event) | Simple, explainable, and portable SQL (SQLite tests, Postgres) |
 | 2026-12-16 | Scores and search stats are admin-only (`X-Admin-Key`); visitors see only the public trending row below | Owner-facing numbers; visitors don't need counts |
 | 2026-12-16 | Home page "Trending in {country}" row from a public endpoint: titles only, each seen by ≥ 3 different visitors in 72 h, cached 10 min, hidden under 3 titles | Owner asked for it; the visitor minimum keeps one person's viewing off the page and filters noise; the cache keeps the home page fast; the row follows the chosen country (config-driven, not hardcoded to Israel) |
+| 2026-12-16 | Title pages show what we check, partly check and can't check per country; the empty state says "not found on the services we check" | Owner: be upfront so visitors check the services we can't see; "not available" claimed more than we know |
+| 2026-12-16 | The "not checked" list is config (`countries.yaml`), the "partly checked" list comes from source flags | Adding a service we can't see is a one-line change; partial/estimated is already known per source |
 
 ## Next steps
 

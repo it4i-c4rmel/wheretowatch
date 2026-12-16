@@ -63,6 +63,28 @@ class OfferGroups(BaseModel):
     free: list[Offer] = Field(default_factory=list, description="Free, including ad-supported")
 
 
+class CoverageService(BaseModel):
+    name: str
+    url: str | None = Field(None, description="The service's own website")
+
+
+class Coverage(BaseModel):
+    """How much we know about services in the country, so visitors know what to check.
+
+    Every service TMDB/JustWatch tracks counts as checked too (not listed here)."""
+
+    checked: list[CoverageService] = Field(
+        default_factory=list, description="Our own full catalog syncs (synced nightly)"
+    )
+    partial: list[CoverageService] = Field(
+        default_factory=list,
+        description="Services we see only part of, or estimate: missing here may still be there",
+    )
+    unchecked: list[CoverageService] = Field(
+        default_factory=list, description="Services we can't see at all: check them directly"
+    )
+
+
 class Availability(BaseModel):
     country: str
     has_offers: bool
@@ -71,6 +93,7 @@ class Availability(BaseModel):
         default_factory=list,
         description="Other enabled countries where the title has at least one offer",
     )
+    coverage: Coverage = Field(default_factory=Coverage)
 
 
 class TitleResponse(BaseModel):

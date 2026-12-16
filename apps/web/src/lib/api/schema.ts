@@ -221,6 +221,7 @@ export interface components {
              * @description Other enabled countries where the title has at least one offer
              */
             available_in?: string[];
+            coverage?: components["schemas"]["Coverage"];
         };
         /** CountriesResponse */
         CountriesResponse: {
@@ -258,6 +259,39 @@ export interface components {
             name: string;
             /** English Name */
             english_name: string;
+        };
+        /**
+         * Coverage
+         * @description How much we know about services in the country, so visitors know what to check.
+         *
+         *     Every service TMDB/JustWatch tracks counts as checked too (not listed here).
+         */
+        Coverage: {
+            /**
+             * Checked
+             * @description Our own full catalog syncs (synced nightly)
+             */
+            checked?: components["schemas"]["CoverageService"][];
+            /**
+             * Partial
+             * @description Services we see only part of, or estimate: missing here may still be there
+             */
+            partial?: components["schemas"]["CoverageService"][];
+            /**
+             * Unchecked
+             * @description Services we can't see at all: check them directly
+             */
+            unchecked?: components["schemas"]["CoverageService"][];
+        };
+        /** CoverageService */
+        CoverageService: {
+            /** Name */
+            name: string;
+            /**
+             * Url
+             * @description The service's own website
+             */
+            url?: string | null;
         };
         /** ErrorBody */
         ErrorBody: {

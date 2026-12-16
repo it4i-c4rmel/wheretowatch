@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import type { CSSProperties } from "react";
 
+import { CoverageNote } from "@/components/CoverageNote";
 import { ErrorState } from "@/components/ErrorState";
 import { Flag, withFlags } from "@/components/Flag";
 import { FlagFrame } from "@/components/FlagFrame";
@@ -200,6 +201,10 @@ export default async function TitlePage({ params, searchParams }: Props) {
             />
           )}
 
+          <CoverageNote
+            coverage={title.availability.coverage}
+            open={!title.availability.has_offers}
+          />
           <Attribution />
         </section>
       </div>

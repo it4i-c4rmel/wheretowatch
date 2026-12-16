@@ -741,6 +741,9 @@
             "type": "array",
             "title": "Available In",
             "description": "Other enabled countries where the title has at least one offer"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/Coverage"
           }
         },
         "type": "object",
@@ -829,6 +832,62 @@
           "english_name"
         ],
         "title": "CountryOut"
+      },
+      "Coverage": {
+        "properties": {
+          "checked": {
+            "items": {
+              "$ref": "#/components/schemas/CoverageService"
+            },
+            "type": "array",
+            "title": "Checked",
+            "description": "Our own full catalog syncs (synced nightly)"
+          },
+          "partial": {
+            "items": {
+              "$ref": "#/components/schemas/CoverageService"
+            },
+            "type": "array",
+            "title": "Partial",
+            "description": "Services we see only part of, or estimate: missing here may still be there"
+          },
+          "unchecked": {
+            "items": {
+              "$ref": "#/components/schemas/CoverageService"
+            },
+            "type": "array",
+            "title": "Unchecked",
+            "description": "Services we can't see at all: check them directly"
+          }
+        },
+        "type": "object",
+        "title": "Coverage",
+        "description": "How much we know about services in the country, so visitors know what to check.\n\nEvery service TMDB/JustWatch tracks counts as checked too (not listed here)."
+      },
+      "CoverageService": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url",
+            "description": "The service's own website"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "CoverageService"
       },
       "ErrorBody": {
         "properties": {

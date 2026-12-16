@@ -61,7 +61,7 @@ WhereToWatch is a mobile-first web app. A user searches a movie or show, picks a
 - **Deploy (Planned, Phase 7):** web on Vercel, API + catalog-sync on Fly.io/Render (Docker), Neon/Supabase Postgres, Upstash Redis.
 
 ### Country registry (MVP: IL, US, GB)
-- `apps/api/app/config/countries.yaml` is the single source of truth: `default` (US), `locale_defaults` (`he: IL`), and `countries` with `code` + `enabled`.
+- `apps/api/app/config/countries.yaml` is the single source of truth: `default` (US), `locale_defaults` (`he: IL`), and `countries` with `code` + `enabled` (+ optional `unchecked_services`: name_en, name_he, https url).
 - `/v1/countries` returns enabled countries intersected with TMDB's regions, named in the UI language (from TMDB's region list). The frontend never hardcodes the list.
 - Every endpoint that takes `country` validates it against the registry (422 otherwise), via `CountryDep`.
 - **Country choice order (web):** URL `?country=` → `WTW_COUNTRY` cookie → `/v1/geo` (CDN header, falling back to the locale default, then `default`). Title URLs always carry a valid country.
@@ -189,7 +189,8 @@ Anonymous and append-only. Privacy choices are the owner's (2026-12-16): **cooki
 4. **Title page:** backdrop + poster hero, facts, tagline, overview; "Where to watch" with country and My services pickers; tabs **Stream · Rent · Buy · Free** (empty ones hidden). Provider cards show logo (or a two-letter badge), name, price ("From ₪19.90"), "Partial catalog" / dashed "Likely available" labels, and link only to the service's own page. Attribution names JustWatch/TMDB and the Israeli catalogs.
 5. **My services:** the visitor ticks the services they have (saved in the `WTW_SERVICES` cookie on the device, never sent to the API). Title pages then open on the first tab with one of theirs, list theirs first with a "Yours" badge, and show "On your services: …" / "Not on your services here."; each card has an add/remove toggle. Order is fixed at page load so cards don't jump.
 6. **Country switch** on a title page replaces the URL without scrolling (all countries' data is cached).
-7. **Empty state:** "Not available in {country}", with chips for other enabled countries that have it.
+7. **Empty state:** "Not found on the services we check in {country}" (not "not available": we can't see every service), with chips for other enabled countries that have it.
+8. **How complete is this?** (`CoverageNote`, under the offers; opened by default on the empty state): three levels for the country. *Checked*: our full catalog syncs plus everything JustWatch tracks. *Partly checked*: catalog sources marked `partial` or `estimated` (absence there means little). *Not checked*: `unchecked_services` from `countries.yaml` (services that block us or need a login), each linking to its own website so visitors can check. The summary line names the first three unchecked services ("Also check yes, Sting+, HOT and 4 more"); countries without lists say "Based on JustWatch data: smaller or local services may be missing." The API sends it as `availability.coverage` (`checked`, `partial`, `unchecked`), built from source code + config, never the database.
 
 ### Components
 `SearchCombobox`, `CountryPicker` (native `<dialog>`: bottom sheet on phones, panel on desktop; filter box above 6 countries), `MyServicesPicker` (top 24 + the visitor's own, filter, "Show all"), `OfferTabs` (WAI-ARIA tabs, arrow keys follow reading direction), `Flag` (server-only SVG), `LocaleSwitch`, `ErrorState`.
