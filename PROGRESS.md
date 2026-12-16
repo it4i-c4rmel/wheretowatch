@@ -4,7 +4,7 @@ Read with `PLAN.md`. Update after every milestone: tick tasks, log decisions, re
 
 ## Current status
 
-- **Phase:** 2 — Frontend shell + i18n ✅ done; next is Phase 3 (core experience)
+- **Phase:** 3 — Core experience ✅ done; next is Phase 4 (links layer)
 - **Last updated:** 2026-12-16
 - **Blockers:** none. TMDB token is in `.env` (personal, non-commercial developer key).
 
@@ -15,7 +15,7 @@ Read with `PLAN.md`. Update after every milestone: tick tasks, log decisions, re
 | 0. Foundations | ✅ Done (2026-12-16) |
 | 1. Backend core | ✅ Done (2026-12-16) |
 | 2. Frontend shell + i18n | ✅ Done (2026-12-16) |
-| 3. Core experience | ⏳ |
+| 3. Core experience | ✅ Done (2026-12-16) |
 | 4. Links layer | ⏳ |
 | 5. Analytics | ⏳ |
 | 6. Polish | ⏳ |
@@ -59,6 +59,20 @@ Read with `PLAN.md`. Update after every milestone: tick tasks, log decisions, re
 - [x] Vitest (36 tests): locale registry, message parity (keys, placeholders, tags), lint rule (ESLint RuleTester), CSS check, API client
 - [x] Verified in Docker + browser: `/` redirects by cookie / Accept-Language; `/en` LTR and `/he` RTL mirror correctly at 375 px and 1280 px; switcher sets the cookie; no console errors
 
+## Phase 3 — Core experience ✅
+
+- [x] Search autocomplete (`SearchCombobox`): 250 ms debounce, 2+ characters, stale requests aborted, session cache, up to 8 suggestions with poster, highlighted match, year, Movie/TV badge and original title; WAI-ARIA combobox (arrows, Enter, Escape, live result count); spinner while the title page loads
+- [x] Country picker (`CountryPicker`): pill with SVG flag → native modal `<dialog>` (bottom sheet on phones, panel on desktop), "Detected" badge, "More countries coming soon"; filter box appears automatically above 6 countries; choice saved in the `WTW_COUNTRY` cookie
+- [x] Country resolution on the server (`src/lib/api/server.ts`): URL `?country=` → cookie → `/v1/geo` → registry default; the list always comes from `/v1/countries`
+- [x] Title page `/[locale]/title/{movie|tv}/{id}?country=XX`: SSR, backdrop + poster, localized title with original title, year / runtime / seasons, genres, tagline, overview; poster-palette ambient light; SEO metadata + Open Graph
+- [x] Offers: Stream · Rent · Buy · Free tabs (empty ones hidden, WAI-ARIA tabs, arrow keys follow reading direction); provider cards link to TMDB's watch page for the country until Phase 4; JustWatch/TMDB attribution under the offers
+- [x] Empty state: "Not available in {country}" with chips for the enabled countries that have it
+- [x] Switching country on a title page replaces the URL (shareable) without scrolling; unsupported/lower-case/missing country → 307 to the canonical URL; unknown titles and malformed URLs → real 404
+- [x] API errors shown as translated messages by code, with retry; unexpected errors go to `[locale]/error.tsx`
+- [x] Visitor IP: `proxy.ts` sends one clean `x-forwarded-for` on `/api/*`, and server-side API calls forward it plus CDN geo headers, so the API rate-limits per visitor (verified in Docker)
+- [x] 63 Vitest tests (27 new): helpers + component tests in jsdom for search, country picker and offer tabs; mutation-checked
+- [x] Verified end to end in Docker + browser (390 px and 1280 px, en + he): "הסנדק" → The Godfather → Netflix in IL → switch to US → 5/8/5 offers; Shtisel in GB → empty state with IL/US; no console errors
+
 ## Decisions
 
 | Date | Decision | Why |
@@ -84,9 +98,19 @@ Read with `PLAN.md`. Update after every milestone: tick tasks, log decisions, re
 | 2026-12-16 | Generated `openapi.json` and `schema.ts` are committed; CI checks they're current | Web builds don't need the API running; drift between API and web types fails CI |
 | 2026-12-16 | `openapi-fetch` for API calls | Typed paths/params/responses from the generated schema, ~6 kB |
 | 2026-12-16 | next-intl's optional build scripts (`@swc/core`, `@parcel/watcher`) are denied in `pnpm-workspace.yaml` | Only used by its message extractor, which we don't use; fewer install scripts |
+| 2026-12-16 | No cmdk / Radix / TanStack Query: own combobox, native `<dialog>`, a session `Map` cache | Three small components didn't justify three dependencies; native dialog gives focus trap and Escape for free |
+| 2026-12-16 | Title URLs carry the country (`?country=IL`); the cookie only sets the default | Shared links show the same offers; the URL stays canonical through redirects |
+| 2026-12-16 | No `loading.tsx` on the title page | Streaming commits a 200 before the page can redirect or 404; the search box's spinner covers the wait |
+| 2026-12-16 | Flags from `country-flag-icons`, rendered on the server and passed to client components | Works for any configured country without shipping the whole flag set to the browser |
+| 2026-12-16 | Provider cards link to TMDB's per-country watch page until Phase 4 | It's the plan's guaranteed fallback link (`link_type: tmdb`) |
+| 2026-12-16 | `next/image` with `unoptimized` for TMDB images | TMDB's CDN already serves the requested sizes; re-encoding only adds server load |
+| 2026-12-16 | Expected API errors render in the page (by code), not via thrown errors | Next hides thrown error details in production, so the error boundary can't tell which message to show |
+| 2026-12-16 | Basic poster-palette ambient light added now (near-black/near-white skipped) | Cheap with the palette already in the API; Phase 6 adds transitions and a contrast guard |
+| 2026-12-16 | `apps/web/AGENTS.md` (written by `next dev`) is committed | Next regenerates it on every dev run; committing keeps the tree clean |
 
 ## Next steps
 
-1. Later polish (Phase 4/6), seen in live data: GB lists channel variants as separate streams ("Netflix Standard with Ads", "HBO Max Amazon Channel"), which could be collapsed; posters with black borders put `#000000` in the palette, which could be skipped for ambient colors.
-2. **Up next — Phase 3:** SearchCombobox (debounced autocomplete via `/api/v1/search`, keyboard nav), CountrySelector (SVG flags, geo default from `/v1/geo`), title page `/[locale]/title/[type]/[id]` with grouped offers and the empty state. Use `src/lib/api/client.ts`; after API changes run `export_openapi.py` then `pnpm gen:api`.
-3. Phase 3 note: the Next.js `/api` rewrite does not forward the client IP (`X-Forwarded-For`), so all web traffic currently shares one rate-limit bucket. Forward it from `proxy.ts` (and keep `FORWARDED_ALLOW_IPS` limited to the proxy in production).
+1. **Up next — Phase 4 (links layer):** `LinkResolver` chain, `provider_links.yaml` (IL/US/GB providers), `GET /go/{token}` redirect with click logging; add a per-offer `link`/`link_type` to the API's `Offer`, regenerate types (`export_openapi.py`, `pnpm gen:api`), and point `ProviderCard` at it.
+2. Later polish (Phase 6), seen in live data: GB lists channel variants as separate streams ("Netflix Standard with Ads", "HBO Max Amazon Channel"), which could be collapsed; English copy says "in United Kingdom" (TMDB names have no article) — consider rephrasing; only send each page's message namespaces to the client.
+3. Testing gap: PLAN's Playwright end-to-end suite (en + he, mobile + desktop) isn't set up yet; the flow was verified by hand. Add it before Phase 7.
+4. Phase 7 (deploy): the visitor IP is only trustworthy behind a platform that overwrites `X-Forwarded-For` (Vercel, Cloudflare). If Next is ever exposed directly, clients can choose their rate-limit bucket. Keep `FORWARDED_ALLOW_IPS` limited to the web tier in production.

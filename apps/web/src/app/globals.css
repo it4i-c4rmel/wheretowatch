@@ -30,6 +30,7 @@
 
 @layer base {
   html {
+    scrollbar-color: rgb(255 255 255 / 0.18) transparent;
     background-color: var(--color-ink);
     color: var(--color-fg);
     font-family: var(--font-sans);
@@ -65,7 +66,11 @@
   color: var(--color-accent);
   font-style: italic;
 }
-:lang(he) .headline em {
+.tagline {
+  font-style: italic;
+}
+:lang(he) .headline em,
+:lang(he) .tagline {
   font-style: normal;
 }
 
@@ -98,4 +103,18 @@ body::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
   }
+}
+
+/* Country sheet: dim + blur behind, and keep the page from scrolling while it's open. */
+.sheet::backdrop {
+  background: rgb(0 0 0 / 0.6);
+  backdrop-filter: blur(4px);
+}
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
+/* Title page backdrop: fades into the page toward the bottom. */
+.backdrop-fade {
+  mask-image: linear-gradient(to bottom, black 30%, transparent);
 }

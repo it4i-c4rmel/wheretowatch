@@ -10,11 +10,65 @@
   "Home": {
     "eyebrow": "מדריך הסטרימינג שלכם",
     "headline": "איפה לראות <em>הכל</em>.",
-    "subtitle": "חפשו כל סרט או סדרה וגלו איפה הם זמינים בסטרימינג, להשכרה או לקנייה במדינה שלכם.",
-    "searchLabel": "חיפוש סרט או סדרה",
-    "searchPlaceholder": "נסו ״התחלה״ או ״הסנדק״",
-    "searchSubmit": "חיפוש",
-    "comingSoon": "החיפוש יעלה לאוויר בגרסה הבאה."
+    "subtitle": "חפשו כל סרט או סדרה וגלו איפה הם זמינים בסטרימינג, להשכרה או לקנייה במדינה שלכם."
+  },
+  "Search": {
+    "label": "חיפוש סרט או סדרה",
+    "placeholder": "נסו ״התחלה״ או ״הסנדק״",
+    "submit": "חיפוש",
+    "movie": "סרט",
+    "tv": "סדרה",
+    "searching": "מחפשים…",
+    "results": "{count, plural, one {תוצאה אחת} other {# תוצאות}}. אפשר לבחור עם החצים למעלה ולמטה.",
+    "noResults": "לא מצאנו סרטים או סדרות עבור ״{query}״.",
+    "error": "החיפוש לא זמין כרגע. נסו שוב בעוד רגע.",
+    "noPoster": "אין פוסטר"
+  },
+  "Country": {
+    "label": "מציגים זמינות ב",
+    "change": "החלפת מדינה. נוכחית: {country}",
+    "dialogTitle": "בחרו מדינה",
+    "filter": "חיפוש מדינה",
+    "detected": "זוהתה",
+    "comingSoon": "מדינות נוספות בקרוב.",
+    "close": "סגירה"
+  },
+  "Title": {
+    "metaTitle": "{title} — איפה לצפות",
+    "metaTitleYear": "{title} ({year}) — איפה לצפות",
+    "metaDescription": "גלו איפה אפשר לצפות ב{title} בסטרימינג, להשכרה או לקנייה ב{country}.",
+    "originalTitle": "שם מקורי",
+    "runtimeHours": "{hours} ש׳ {minutes} דק׳",
+    "runtimeMinutes": "{minutes} דק׳",
+    "seasons": "{count, plural, one {עונה אחת} two {שתי עונות} other {# עונות}}",
+    "whereToWatch": "איפה לצפות",
+    "backdrop": "סצנה מתוך {title}",
+    "poster": "פוסטר של {title}"
+  },
+  "Offers": {
+    "tabs": "דרכי צפייה",
+    "stream": "סטרימינג",
+    "rent": "השכרה",
+    "buy": "קנייה",
+    "free": "חינם",
+    "via": "אפשרויות צפייה ב-TMDB",
+    "opensNewTab": "(נפתח בכרטיסייה חדשה)",
+    "noneTitle": "לא זמין ב{country} כרגע",
+    "noneBody": "הוא לא זמין שם כרגע בסטרימינג, להשכרה או לקנייה.",
+    "elsewhere": "זמין ב",
+    "nowhere": "עדיין לא מצאנו אותו באף שירות במדינות שאנחנו מכסים.",
+    "attribution": "נתוני הזמינות באדיבות <justwatch>JustWatch</justwatch> דרך <tmdb>TMDB</tmdb>."
+  },
+  "Errors": {
+    "title": "משהו השתבש",
+    "generic": "נסו שוב בעוד רגע.",
+    "provider_unavailable": "ספק נתוני הסרטים שלנו לא מגיב. נסו שוב בעוד רגע.",
+    "provider_error": "ספק נתוני הסרטים שלנו החזיר תשובה לא צפויה. נסו שוב.",
+    "provider_not_configured": "השירות עוד לא מחובר למאגר הסרטים שלו.",
+    "rate_limited": "יותר מדי בקשות. חכו דקה ונסו שוב.",
+    "network_error": "לא הצלחנו להתחבר לשרת. בדקו את החיבור ונסו שוב.",
+    "retry": "לנסות שוב",
+    "home": "חזרה לחיפוש"
   },
   "Footer": {
     "attribution": "נתוני זמינות הסטרימינג באדיבות JustWatch. נתוני סרטים וסדרות באדיבות TMDB.",

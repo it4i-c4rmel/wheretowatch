@@ -10,11 +10,65 @@
   "Home": {
     "eyebrow": "Your streaming guide",
     "headline": "Where to watch <em>anything</em>.",
-    "subtitle": "Search any movie or TV show to see where it's streaming, for rent or to buy in your country.",
-    "searchLabel": "Search for a movie or TV show",
-    "searchPlaceholder": "Try “Inception”",
-    "searchSubmit": "Search",
-    "comingSoon": "Search goes live in the next build."
+    "subtitle": "Search any movie or TV show to see where it's streaming, for rent or to buy in your country."
+  },
+  "Search": {
+    "label": "Search for a movie or TV show",
+    "placeholder": "Try “Inception”",
+    "submit": "Search",
+    "movie": "Movie",
+    "tv": "TV",
+    "searching": "Searching…",
+    "results": "{count, plural, one {# result} other {# results}}. Use the up and down arrows to choose.",
+    "noResults": "No movies or shows match “{query}”.",
+    "error": "Search isn't available right now. Please try again in a moment.",
+    "noPoster": "No poster"
+  },
+  "Country": {
+    "label": "Showing availability in",
+    "change": "Change country. Current: {country}",
+    "dialogTitle": "Choose your country",
+    "filter": "Search countries",
+    "detected": "Detected",
+    "comingSoon": "More countries coming soon.",
+    "close": "Close"
+  },
+  "Title": {
+    "metaTitle": "{title} — where to watch",
+    "metaTitleYear": "{title} ({year}) — where to watch",
+    "metaDescription": "See where to stream, rent or buy {title} in {country}.",
+    "originalTitle": "Original title",
+    "runtimeHours": "{hours} h {minutes} min",
+    "runtimeMinutes": "{minutes} min",
+    "seasons": "{count, plural, one {# season} other {# seasons}}",
+    "whereToWatch": "Where to watch",
+    "backdrop": "Scene from {title}",
+    "poster": "Poster for {title}"
+  },
+  "Offers": {
+    "tabs": "Ways to watch",
+    "stream": "Stream",
+    "rent": "Rent",
+    "buy": "Buy",
+    "free": "Free",
+    "via": "Watch options on TMDB",
+    "opensNewTab": "(opens in a new tab)",
+    "noneTitle": "Not available in {country} right now",
+    "noneBody": "It isn't streaming, for rent or to buy there at the moment.",
+    "elsewhere": "Available in",
+    "nowhere": "We couldn't find it on any service in the countries we cover yet.",
+    "attribution": "Availability data from <justwatch>JustWatch</justwatch> via <tmdb>TMDB</tmdb>."
+  },
+  "Errors": {
+    "title": "Something went wrong",
+    "generic": "Please try again in a moment.",
+    "provider_unavailable": "Our movie data provider isn't responding. Please try again in a moment.",
+    "provider_error": "Our movie data provider sent an unexpected response. Please try again.",
+    "provider_not_configured": "This service isn't connected to its movie database yet.",
+    "rate_limited": "Too many requests. Please wait a minute and try again.",
+    "network_error": "We couldn't reach the server. Check your connection and try again.",
+    "retry": "Try again",
+    "home": "Back to search"
   },
   "Footer": {
     "attribution": "Streaming availability data by JustWatch. Movie and TV data by TMDB.",
