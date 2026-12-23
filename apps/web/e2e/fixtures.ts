@@ -91,6 +91,12 @@ export class App {
   }
 
   async expectAccessible() {
+    // Colors are only final once things have arrived (loading spinners never finish).
+    await this.page.waitForFunction(() =>
+      document
+        .getAnimations()
+        .every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Infinity),
+    );
     const { violations } = await new AxeBuilder({ page: this.page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
       .analyze();
@@ -109,7 +115,10 @@ export const test = base.extend<AppOptions & { app: App }>({
   app: async ({ page, appLocale }, provide) => {
     const app = new App(page, appLocale);
     const problems: string[] = [];
-    page.on("console", (m) => m.type() === "error" && problems.push(`${m.text()}`));
+    page.on(
+      "console",
+      (m) => m.type() === "error" && problems.push(`${m.text()} ${m.location().url}`),
+    );
     page.on("pageerror", (e) => problems.push(`uncaught: ${e.message}`));
     await page.route(/^https?:\/\/(?!localhost)/, async (route) => {
       const url = route.request().url();

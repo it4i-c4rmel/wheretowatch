@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import type { CSSProperties } from "react";
+import { type CSSProperties, ViewTransition } from "react";
 
 import { CoverageNote } from "@/components/CoverageNote";
 import { ErrorState } from "@/components/ErrorState";
@@ -19,7 +19,13 @@ import { countOffers } from "@/lib/analytics";
 import { ApiRequestError, type TitleResponse } from "@/lib/api/client";
 import { getTitle, resolveCountry } from "@/lib/api/server";
 import { shareMetadata, titleCardUrl } from "@/lib/share";
-import { ambientColors, nonEmptyKinds, parseTitleParams, splitRuntime } from "@/lib/title";
+import {
+  ambientColors,
+  nonEmptyKinds,
+  parseTitleParams,
+  posterTransition,
+  splitRuntime,
+} from "@/lib/title";
 
 type Params = { locale: Locale; type: string; id: string };
 type Props = {
@@ -124,7 +130,7 @@ export default async function TitlePage({ params, searchParams }: Props) {
       )}
 
       {title.backdrop_url && (
-        <div className="backdrop-fade pointer-events-none absolute inset-x-0 top-0 -z-10 h-[min(70vh,40rem)] overflow-hidden">
+        <div className="backdrop-fade fade pointer-events-none absolute inset-x-0 top-0 -z-10 h-[min(70vh,40rem)] overflow-hidden">
           <Image
             src={title.backdrop_url}
             alt=""
@@ -144,14 +150,16 @@ export default async function TitlePage({ params, searchParams }: Props) {
         <section className="mt-10 grid gap-6 sm:mt-16 sm:grid-cols-[minmax(0,13rem)_1fr] sm:gap-10">
           <div className="w-32 sm:w-full">
             {title.poster_url ? (
-              <Image
-                src={title.poster_url}
-                alt={t("poster", { title: title.title })}
-                width={500}
-                height={750}
-                priority
-                className="aspect-[2/3] w-full rounded-2xl object-cover shadow-2xl shadow-black/60"
-              />
+              <ViewTransition {...posterTransition(title.media_type, title.id)} enter="auto">
+                <Image
+                  src={title.poster_url}
+                  alt={t("poster", { title: title.title })}
+                  width={500}
+                  height={750}
+                  priority
+                  className="aspect-[2/3] w-full rounded-2xl object-cover shadow-2xl shadow-black/60"
+                />
+              </ViewTransition>
             ) : (
               <div className="glass aspect-[2/3] w-full rounded-2xl" />
             )}

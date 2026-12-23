@@ -96,12 +96,73 @@ body::after {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
+/*
+ * Motion: short, and only when something arrives or changes place. It moves up or down,
+ * never sideways, so Hebrew needs no mirroring. `backwards` leaves nothing applied after.
+ */
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+.rise {
+  animation: rise 220ms var(--ease-out-soft) backwards;
+}
+.fade {
+  animation: fade 200ms ease-out backwards;
+}
+/* A list whose items arrive one after another; from the sixth on, together. */
+.rise-list > * {
+  animation: rise 280ms var(--ease-out-soft) backwards;
+  animation-delay: 150ms;
+}
+.rise-list > :nth-child(1) {
+  animation-delay: 0ms;
+}
+.rise-list > :nth-child(2) {
+  animation-delay: 30ms;
+}
+.rise-list > :nth-child(3) {
+  animation-delay: 60ms;
+}
+.rise-list > :nth-child(4) {
+  animation-delay: 90ms;
+}
+.rise-list > :nth-child(5) {
+  animation-delay: 120ms;
+}
+
+/* Opening a title: its poster travels to its new place while the page crossfades. */
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: 220ms;
+}
+::view-transition-group(.poster) {
+  animation-duration: 340ms;
+  animation-timing-function: var(--ease-out-soft);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
-  *::after {
+  *::after,
+  *::backdrop,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
     transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    /* Loading spinners would flicker at this speed: they stand still instead. */
+    animation-iteration-count: 1 !important;
   }
 }
 
@@ -109,6 +170,49 @@ body::after {
 .sheet::backdrop {
   background: rgb(0 0 0 / 0.6);
   backdrop-filter: blur(4px);
+}
+/* It slides up from the bottom on phones and rises slightly on larger screens. */
+.sheet {
+  --sheet-from: 100%;
+  --sheet-fade: 1; /* solid while it slides over the page's text */
+  translate: 0 var(--sheet-from);
+  opacity: var(--sheet-fade);
+  /* While it slides away it's already closed: taps go to the page. */
+  pointer-events: none;
+}
+.sheet::backdrop {
+  opacity: 0;
+}
+.sheet,
+.sheet::backdrop {
+  transition:
+    translate 240ms var(--ease-out-soft),
+    opacity 180ms ease-out,
+    overlay 240ms allow-discrete,
+    display 240ms allow-discrete;
+}
+.sheet[open] {
+  translate: 0 0;
+  pointer-events: auto;
+}
+.sheet[open],
+.sheet[open]::backdrop {
+  opacity: 1;
+}
+@starting-style {
+  .sheet[open] {
+    translate: 0 var(--sheet-from);
+    opacity: var(--sheet-fade);
+  }
+  .sheet[open]::backdrop {
+    opacity: 0;
+  }
+}
+@media (min-width: 40rem) {
+  .sheet {
+    --sheet-from: 12px;
+    --sheet-fade: 0;
+  }
 }
 html:has(dialog[open]) {
   overflow: hidden;

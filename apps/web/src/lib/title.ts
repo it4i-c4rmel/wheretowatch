@@ -12,6 +12,15 @@ export function parseTitleParams(
   return { mediaType: type as MediaType, tmdbId: Number(id) };
 }
 
+/**
+ * Props for a <ViewTransition> around a title's poster: the same name on two pages makes
+ * the poster travel between them. "none" keeps it still in every other update. Use it at
+ * most once per title on a page (names must be unique).
+ */
+export function posterTransition(mediaType: MediaType, id: number) {
+  return { name: `poster-${mediaType}-${id}`, share: "poster", default: "none" } as const;
+}
+
 /** Tab order on the title page (PLAN §5). Empty groups are hidden. */
 export const OFFER_KINDS = ["stream", "rent", "buy", "free"] as const;
 export type OfferKind = (typeof OFFER_KINDS)[number];

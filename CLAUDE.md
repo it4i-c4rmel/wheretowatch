@@ -30,6 +30,7 @@ The owner is not a developer: explain choices in plain language, give PowerShell
 - **Country choice order:** URL `?country=` → `WTW_COUNTRY` cookie → `/v1/geo` → registry default. Title URLs always carry a valid country.
 - **My services** live only in the `WTW_SERVICES` cookie on the visitor's device (offer keys like `tmdb:8`, `catalog:freetv`); they are never sent to the API. The layout reads the cookie and `MyServicesProvider` shares it; `/v1/services?country=` lists what can be picked.
 - **All UI text lives in `messages/*.json`** (no hardcoded strings in components); use `Link`/`useRouter` from `@/i18n/navigation`, not `next/link`.
+- **Motion** lives in `globals.css` (`rise`, `fade`, `rise-list`, `.sheet`): under half a second, vertical only, and off under `prefers-reduced-motion`. New motion must keep `e2e/motion.spec.ts` passing.
 - **Frontend layout uses CSS logical properties only** (`ms-`, `pe-`, `start-`, `text-start`, `inset-inline`); never `ml-`, `pl-`, `left-` (`pnpm lint` enforces this). Titles render in `<bdi>`/`dir="auto"`. Flags are SVG, not emoji (Windows doesn't render flag emoji).
 
 ## Tech stack

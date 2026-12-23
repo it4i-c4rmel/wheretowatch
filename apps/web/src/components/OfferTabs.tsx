@@ -94,10 +94,12 @@ export function OfferTabs({ offers, kinds, context }: Props) {
       </div>
 
       <div
+        // A new panel per tab, so its cards arrive again.
+        key={current}
         role="tabpanel"
         id={`${id}-panel-${current}`}
         aria-labelledby={`${id}-tab-${current}`}
-        className="mt-5 grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-3"
+        className="rise-list mt-5 grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-3"
       >
         {mineFirst(offers[current] ?? [], pinned).map((offer) => (
           <ProviderCard

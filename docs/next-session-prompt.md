@@ -6,7 +6,7 @@ Start a new session in this project folder and either say "Read `docs/next-sessi
 
 You're continuing work on **WhereToWatch** in this repository. Nothing is in your memory, so the files are the source of truth.
 
-**Where things stand (2026-12-23, latest commit "Make the site installable as an app"):**
+**Where things stand (2026-12-23, latest commit "Add motion to offers, sheets and posters"):**
 - Phases 0–4c are done: search, title pages in English and Hebrew, country picker, "My services", and Israeli catalogs synced nightly by the `catalog-sync` service.
 - Phase 4d is done (I decided on 2026-12-23 to keep the Disney+ estimate as is). It added the **Cinematheque VOD** source (93 films, rent ₪19.90, a ₪0 film shown as Free), a **match review CLI** (`python -m app.catalog review list|show|ok|set|not-title|clear`; decisions are `match_status = manual` and survive syncs), a **two-language tie-break** (Lev 309 → 353 matched), and **Cellcom tv+** (partial, from its public showcase: 735 titles, 331 shown, all checked by hand) with a **documentary rule** in the matcher (a source's documentary only matches a TMDB documentary).
 - yes / Sting+ block our client (403 even for robots.txt), so they're not synced; no other Israeli service is open (see `PROGRESS.md` Next steps 3). Cellcom's showcase is only a sample of its library; a hand-kept title list was offered and declined for now.
@@ -14,11 +14,11 @@ You're continuing work on **WhereToWatch** in this repository. Nothing is in you
 - Phase 5 analytics is done: cookieless daily visitor hash, raw events kept 90 days, search text normalized and filtered (my choices); the web app sends search / title-view / country-change / service-click beacons (not under GPC/DNT); `catalog-sync` rolls up days and deletes old events nightly; `GET /v1/stats/trending` and `/v1/stats/searches` need `X-Admin-Key` (`ANALYTICS_ADMIN_KEY` in `.env`). The home page shows "Trending in {country}" from the public `/v1/trending` (titles seen by 3+ visitors; hidden until there's enough traffic).
 - Title pages have a "How complete is this?" note (checked / partly checked / not checked services; the not-checked list is `unchecked_services` in `countries.yaml`), and the empty state says "Not found on the services we check".
 - Search results show which titles are on the visitor's saved services (`/v1/availability`; the browser does the comparing).
-- Tests: API 214, web 105, browser 96 (`pnpm test:e2e`), all green. Phase 6 (polish) has started: browser tests, preview images for shared links and installing as an app are done; motion and transitions are next.
+- Tests: API 214, web 105, browser 112 (`pnpm test:e2e`), all green. Phase 6 (polish) has started: browser tests, preview images for shared links installing as an app and motion are done; the accessibility and speed audit is next.
 
 **First, before changing anything:**
 1. Read `CLAUDE.md` (rules), then `PLAN.md` (architecture as built + planned), then `PROGRESS.md` (status, Live data, Decisions, Next steps). Read `README.md` only if you need setup commands.
-2. Run `git status` and `git log --oneline -5`. The tree should be clean and the latest commit should be "Make the site installable as an app" or newer; if not, tell me what's different before doing anything.
+2. Run `git status` and `git log --oneline -5`. The tree should be clean and the latest commit should be "Add motion to offers, sheets and posters" or newer; if not, tell me what's different before doing anything.
 3. Check the stack is up: `docker compose ps` (postgres, redis, api, catalog-sync, web). If it isn't, start it with `docker compose up -d --build` and wait for health. Then run `docker compose exec catalog-sync python -m app.catalog status` and tell me in one line if any source is STALE or FAILED.
 4. Give me a 3–5 line summary of where the project is and what you'll do, then start.
 

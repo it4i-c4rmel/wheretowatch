@@ -182,7 +182,7 @@ Anonymous and append-only. Privacy choices are the owner's (2026-12-16): **cooki
 
 ### Visual direction: "Midnight Cinema, editorial"
 - Near-black base, oversized serif headline ("Where to watch *anything*." / Hebrew equivalent), glass surfaces (`.glass`: translucent fill, 1 px line, backdrop blur, solid fallback).
-- Ambient light from a 3-colour poster palette (API) behind the title hero. **Planned (Phase 6):** crossfades, staggered card entry, shared poster transition, press states, all respecting `prefers-reduced-motion`; contrast guard.
+- Ambient light from a 3-colour poster palette (API) behind the title hero. Motion ✅ (`globals.css`): staggered offer cards, sliding sheets, press states, and a shared poster transition from the trending row (`posterTransition` in `src/lib/title.ts`), all off with `prefers-reduced-motion`. **Planned (Phase 6):** contrast guard.
 
 ### User flow (built)
 1. **Home:** headline, search box, the country pill (SVG flag, auto-detected) and the **My services** button; below them a "Trending in {country}" poster row (scrolls sideways; hidden until there's enough traffic).
@@ -215,7 +215,7 @@ Touch targets ≥ 44 px, safe-area insets, `inputmode="search"`. Installable: a 
 | **4c. Nightly sync** ✅ | `catalog-sync` service, catch-up, `status` health check | Catalogs refresh without manual runs |
 | **4d. More Israeli sources** ✅ | Cinematheque VOD ✅; matcher overrides + review CLI ✅; Cellcom tv+ showcase ✅ (yes/Sting+ block our client); Disney+ estimate kept as is | More Israeli titles, fewer wrong matches |
 | **5. Analytics** ✅ | Event tables, batched writer, beacon events, rollups, `/v1/stats/trending` | Events land; trending returns expected titles |
-| **6. Polish** | Playwright E2E ✅; OG images ✅; installable app ✅; motion, transitions, a11y audit, Lighthouse ≥ 90 | Design QA on iOS Safari, Android Chrome, desktop |
+| **6. Polish** | Playwright E2E ✅; OG images ✅; installable app ✅; motion ✅; a11y audit, Lighthouse ≥ 90 | Design QA on iOS Safari, Android Chrome, desktop |
 | **7. Launch** | Deploy (incl. catalog-sync), Sentry, uptime, consent banner, TMDB commercial-license / JustWatch compliance review, production XFF trust | Public URL live |
 
 ---

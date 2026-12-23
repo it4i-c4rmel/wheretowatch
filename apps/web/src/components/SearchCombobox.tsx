@@ -228,7 +228,7 @@ export function SearchCombobox({ country, compact = false }: Props) {
         role="listbox"
         aria-label={t("label")}
         hidden={!expanded}
-        className={`bg-ink-raised/95 border-line absolute inset-x-0 top-full z-30 mt-2 max-h-[min(65vh,30rem)] overflow-y-auto rounded-2xl border p-1.5 shadow-2xl shadow-black/50 backdrop-blur-xl transition-opacity ${
+        className={`rise bg-ink-raised/95 border-line absolute inset-x-0 top-full z-30 mt-2 max-h-[min(65vh,30rem)] overflow-y-auto rounded-2xl border p-1.5 shadow-2xl shadow-black/50 backdrop-blur-xl transition-opacity ${
           status === "loading" && shown.length ? "opacity-60" : ""
         }`}
       >
@@ -299,7 +299,7 @@ function OnYourServices({ watch }: { watch: WatchOnMine | null }) {
   const names = new Intl.ListFormat(locale, { type: "conjunction" }).format(watch.names);
   return (
     <p
-      className={`mt-0.5 flex items-center gap-1 text-sm ${
+      className={`fade mt-0.5 flex items-center gap-1 text-sm ${
         watch.how === "on" ? "text-accent" : "text-fg-muted"
       }`}
     >

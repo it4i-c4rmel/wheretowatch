@@ -4,12 +4,12 @@ Read with `PLAN.md` (architecture). Update after every milestone: tick tasks, lo
 
 ## Current status
 
-- **Phase:** 6 — Polish 🔄 (browser tests, preview images and installing as an app done; motion next). Phases 0–5 are done (Disney+ estimate kept as is, 2026-12-23).
-- **Last updated:** 2026-12-23 (latest commit: "Make the site installable as an app")
+- **Phase:** 6 — Polish 🔄 (browser tests, preview images, installing as an app and motion done; accessibility and speed audit next). Phases 0–5 are done (Disney+ estimate kept as is, 2026-12-23).
+- **Last updated:** 2026-12-23 (latest commit: "Add motion to offers, sheets and posters")
 - **Waiting on the owner:** nothing. The Disney+ checklist is dropped (the owner can't do it).
 - **Blockers:** none. TMDB token is in `.env` (personal, non-commercial developer key; never print or commit it).
 - **New session?** Paste `docs/next-session-prompt.md` (keep it current when the workflow changes).
-- **Tests:** API 214 · web 105 · browser 96 (24 tests × en/he × desktop/phone), all green; lint, typecheck, format and build clean.
+- **Tests:** API 214 · web 105 · browser 112 (28 tests × en/he × desktop/phone), all green; lint, typecheck, format and build clean.
 
 ### Live data (local Docker Postgres, 2026-12-23)
 | Source | Active items | Matched | Manual (by hand) | Unmatched |
@@ -37,7 +37,7 @@ Good titles for manual checks: *Tatami* `movie/1084066` (FreeTV + Cinematheque �
 | 4c. Nightly catalog sync | ✅ Done (2026-12-16) |
 | 4d. More Israeli sources + matcher review | ✅ Cinematheque VOD ✅, review CLI ✅, Cellcom tv+ ✅; Disney+ estimate kept as is (2026-12-23) |
 | 5. Analytics | ✅ Done (2026-12-16) |
-| 6. Polish | 🔄 Browser tests ✅, preview images ✅, installable app ✅ |
+| 6. Polish | 🔄 Browser tests ✅, preview images ✅, installable app ✅, motion ✅ |
 | 7. Launch | ⏳ |
 
 ## Phase 0 — Foundations ✅
@@ -193,6 +193,9 @@ Owner's request (2026-12-16): be upfront about which services we know well, whic
 - [x] Verified in Docker with real titles (en + he) and by reading the tags a crawler gets; 13 API tests + 2 browser tests; planted bugs caught (brackets backwards, wrong direction, poster on the wrong side, missing letters, incomplete card cached). **Not checked in WhatsApp itself:** that needs the site online
 - [x] **Installable as an app:** `/{en,he}/manifest.webmanifest` (name, language, direction, opens full screen on that language's home page), app icons and favicon (a "W" with the headline's gold dot, drawn by `apps/api/scripts/render_icons.py`), iPhone home-screen icon and name. The site had no icon at all before
 - [x] Tests: 2 browser tests (manifest, real icon sizes, Chrome's own installability check); planted faults caught (missing name, wrong iPhone icon). **Not checked on a real phone:** installing needs the site online over HTTPS
+- [x] **Motion** (`globals.css`, no library): offer cards arrive one after another when the tab or country changes (not when ticking services), the country and services sheets slide in and out, the search list and "On Netflix" lines ease in, and a trending poster travels to its place on the title page (React `<ViewTransition>`; other browsers just change page). Everything is under half a second; with "reduce motion" nothing moves and spinners stand still
+- [x] Tests: 4 browser tests that record what really animates, incl. reduced motion; planted faults caught. Checked mid-movement on the running site (en + he, phone + desktop). The poster transition was only seen in tests: the local site has too few visits for a trending row
+- [x] **Rare failed requests fixed:** the web server reuses idle API connections for 5 s and uvicorn dropped them at 5 s, so a request sent at that moment got a 500 (seen once in a browser test). The API now keeps them 65 s (`--timeout-keep-alive` in its Dockerfile). Shown with Next's proxy code on a small stand-in server: 4 of 720 failed before, 0 after. **Keep this at launch:** anything in front of the API needs the same rule (the side that reuses connections must let go first)
 
 ## Decisions
 
@@ -286,6 +289,8 @@ Owner's request (2026-12-16): be upfront about which services we know well, whic
 | 2026-12-23 | Two of the site's fonts (Fraunces, Frank Ruhl Libre; SIL OFL, licences included) are copied into `apps/api/app/assets/fonts` | The API needs font files to draw with |
 | 2026-12-23 | One manifest per language with a shared `id` | The app opens in the language it was installed from, and stays one app |
 | 2026-12-23 | No service worker (no offline mode) | Not needed to install; the app is useless offline, and a cached copy could show old availability |
+| 2026-12-23 | Things move only up or down | Same in Hebrew and English, nothing to mirror |
+| 2026-12-23 | Only trending posters travel to the title page, not search results | Two posters of one title on a page can't share a transition name; from search the page crossfades |
 
 ## Next steps
 
@@ -294,5 +299,5 @@ In order. Each is one milestone: build, test, verify in Docker + browser, update
 1. **Disney+ estimate:** decided, kept as is (2026-12-23); don't ask again about the checklist or removing it.
 2. **Other Israeli services:** none left that we can sync. yes/Sting+, Kan and Reshet 13 block non-browser clients; HOT and Partner are behind logins. Options are the owner's: ask them for a feed or permission, user reports, or a partnership. Cellcom's showcase is only a sample of its library (e.g. *Avatar: The Last Airbender* is on Cellcom tv+ but not on the showcase; the full library needs a login). A **hand-kept list** (titles the owner has seen on a service, shown as partial) would fill such gaps and suit HOT/Partner too; the owner declined it for now (2026-12-16). Optional cleanup: Cellcom's 35 close calls (`review list --ties --source cellcom_tv`).
 3. **Later product options:** group TMDB channel variants ("Netflix Standard with Ads", "… Amazon Channel") under their parent service in the picker and on cards.
-4. **Phase 6 polish:** motion and transitions, a11y audit, Lighthouse; English copy says "in United Kingdom" (TMDB names have no article) — rephrase; send each page only its message namespaces. Run `pnpm test:e2e` after each design change and add a test for new flows. Before launch, consider a Safari (WebKit) run.
+4. **Phase 6 polish:** a11y audit (known: the focus ring in the country sheet's list is cut off at the edges), Lighthouse; English copy says "in United Kingdom" (TMDB names have no article) — rephrase; send each page only its message namespaces. Run `pnpm test:e2e` after each design change and add a test for new flows. Before launch, consider a Safari (WebKit) run.
 5. **Phase 7 (deploy):** set `ANALYTICS_ADMIN_KEY`; set `NEXT_PUBLIC_SITE_URL` to the public address when building `web` (preview images and links use it), then share a title in WhatsApp to check its card, and install the app on an Android phone and an iPhone; the legal review should confirm the cookieless analytics need no consent banner; manual match decisions (`match_status = manual`) live only in the local database: add a `review export` / `import` (or copy the rows) before moving to a hosted Postgres. the visitor IP is only trustworthy behind a platform that overwrites `X-Forwarded-For` (Vercel, Cloudflare); keep `FORWARDED_ALLOW_IPS` limited to the web tier. Deploy `catalog-sync` next to the API. TMDB's commercial license is needed before any revenue.

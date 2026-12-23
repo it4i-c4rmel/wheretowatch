@@ -2,11 +2,12 @@
 
 import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, ViewTransition } from "react";
 
 import { Link } from "@/i18n/navigation";
 import type { Trending } from "@/lib/api/client";
 import { fetchTrending, MIN_TRENDING_ITEMS } from "@/lib/api/trending";
+import { posterTransition } from "@/lib/title";
 
 import { FilmIcon } from "./icons";
 
@@ -41,7 +42,7 @@ export function TrendingRow({ initial, country, countryName }: Props) {
   if (!data || data.items.length < MIN_TRENDING_ITEMS) return null;
 
   return (
-    <section aria-labelledby={headingId} className="mt-14">
+    <section key={country} aria-labelledby={headingId} className="fade mt-14">
       <h2 id={headingId} className="font-display text-2xl sm:text-3xl">
         {t("trending", { country: countryName })}
       </h2>
@@ -54,14 +55,16 @@ export function TrendingRow({ initial, country, countryName }: Props) {
               className="group block rounded-2xl outline-offset-4"
             >
               {item.poster_url ? (
-                <Image
-                  src={item.poster_url}
-                  alt={t("trendingPoster", { title: item.title })}
-                  width={342}
-                  height={513}
-                  sizes="(min-width: 640px) 9rem, 8rem"
-                  className="bg-ink-raised aspect-[2/3] w-full rounded-2xl object-cover shadow-lg shadow-black/40 transition group-hover:opacity-85 group-active:scale-[0.98]"
-                />
+                <ViewTransition {...posterTransition(item.media_type, item.id)}>
+                  <Image
+                    src={item.poster_url}
+                    alt={t("trendingPoster", { title: item.title })}
+                    width={342}
+                    height={513}
+                    sizes="(min-width: 640px) 9rem, 8rem"
+                    className="bg-ink-raised aspect-[2/3] w-full rounded-2xl object-cover shadow-lg shadow-black/40 transition group-hover:opacity-85 group-active:scale-[0.98]"
+                  />
+                </ViewTransition>
               ) : (
                 <span className="glass grid aspect-[2/3] w-full place-items-center rounded-2xl">
                   <FilmIcon className="text-fg-subtle size-6" />
