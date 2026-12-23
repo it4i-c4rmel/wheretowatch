@@ -25,4 +25,6 @@ HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=5 \
     CMD ["python", "-c", "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).status == 200 else 1)"]
 # Apply database migrations, then serve. Catalog syncs run separately:
 #   docker compose exec api python -m app.catalog sync all
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers"]
+# Keep idle connections longer than the web server reuses them (5 s in Node): if both let go
+# at the same moment, a visitor's request fails.
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --timeout-keep-alive 65"]

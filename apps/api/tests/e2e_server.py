@@ -196,4 +196,10 @@ def build_app() -> FastAPI:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=8100)
-    uvicorn.run(build_app(), host="127.0.0.1", port=parser.parse_args().port, log_level="warning")
+    uvicorn.run(
+        build_app(),
+        host="127.0.0.1",
+        port=parser.parse_args().port,
+        log_level="warning",
+        timeout_keep_alive=65,  # as in the Dockerfile
+    )
