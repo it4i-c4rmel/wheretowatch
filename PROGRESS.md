@@ -4,9 +4,9 @@ Read with `PLAN.md` (architecture). Update after every milestone: tick tasks, lo
 
 ## Current status
 
-- **Phase:** 6 — Polish 🔄 (browser tests, preview images, installing as an app, motion, accessibility, speed and Safari's engine done; next is Phase 7, launch). Phases 0–5 are done (Disney+ estimate kept as is, 2026-12-23).
-- **Last updated:** 2026-12-23 (latest commit: "Test in Safari's engine and catch early typing")
-- **Waiting on the owner:** nothing. The Disney+ checklist is dropped (the owner can't do it).
+- **Phase:** 0–6 are done; 7 (launch) is next, starting with a hosting comparison, which the owner put off on 2026-12-23. (Phase 4: Disney+ estimate kept as is, 2026-12-23.)
+- **Last updated:** 2026-12-23 (latest commit: "Present the project in the README")
+- **Waiting on the owner:** whether to put the code on GitHub (public or private; no remote yet) and when to start hosting. The Disney+ checklist is dropped (the owner can't do it).
 - **Blockers:** none. TMDB token is in `.env` (personal, non-commercial developer key; never print or commit it).
 - **New session?** Paste `docs/next-session-prompt.md` (keep it current when the workflow changes).
 - **Tests:** API 214 · web 109 · browser 192 (32 tests × en/he × desktop/phone in Chrome + iPhone size in WebKit), all green; lint, typecheck, format and build clean.
@@ -184,7 +184,7 @@ Owner's request (2026-12-16): be upfront about which services we know well, whic
 - [x] Tests: API 201 (13 new), web 104 (12 new); 6 mutations caught
 - [x] Verified in Docker + browser: "king's speech" (en, 1280 px) → "Rent on Lev VOD", another result "On Netflix"; "ספיידרמן" (he, 375 px) → Netflix and Disney Plus lines, no overflow; without saved services no lookup is sent; no console errors
 
-## Phase 6 — Polish (in progress)
+## Phase 6 — Polish (done)
 
 - [x] **Browser tests** (Playwright, `pnpm test:e2e` in `apps/web`, about a minute): 20 tests in English and Hebrew, desktop and 375 px phone. They build the web app and run it against the real API on made-up data (`apps/api/tests/e2e_server.py`: fake TMDB, fakeredis, in-memory SQLite with a small Israeli catalog) on ports 3100/8100, so Docker, the real database and TMDB aren't touched. Covered: language redirect + direction, search by keyboard and in Hebrew, trending, offer tabs and links, country switch, empty state, unsupported country, language switch, data outage, 404, My services (search labels, title pages, reload, old Disney+ choice, nothing sent to the API), and automatic accessibility checks (axe, WCAG 2.1 A/AA) of the main screens. Every test also fails on a console error or a request to an outside site. New CI job `e2e`
 - [x] **Bug found by them, fixed:** switching language on a title page dropped `?country=`, so a visitor looking at the UK could land on Israel. `LocaleSwitch` now keeps the query
