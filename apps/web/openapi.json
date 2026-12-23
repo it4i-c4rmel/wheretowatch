@@ -229,6 +229,101 @@
         }
       }
     },
+    "/v1/titles/{media_type}/{tmdb_id}/card.jpg": {
+      "get": {
+        "tags": [
+          "titles"
+        ],
+        "summary": "Card",
+        "description": "The picture shown when someone shares the title's page (Open Graph image).",
+        "operationId": "card_v1_titles__media_type___tmdb_id__card_jpg_get",
+        "parameters": [
+          {
+            "name": "media_type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "movie",
+                "tv"
+              ],
+              "type": "string",
+              "title": "Media Type"
+            }
+          },
+          {
+            "name": "tmdb_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Tmdb Id"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "UI locale: en, he",
+              "default": "en",
+              "title": "Lang"
+            },
+            "description": "UI locale: en, he"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "1200 x 630 JPEG",
+            "content": {
+              "image/jpeg": {}
+            }
+          },
+          "404": {
+            "description": "Unknown title",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Data provider unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/availability": {
       "get": {
         "tags": [

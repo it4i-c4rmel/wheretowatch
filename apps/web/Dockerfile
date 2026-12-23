@@ -16,6 +16,9 @@ WORKDIR /app
 # Rewrites (/api/* -> FastAPI) are resolved at build time.
 ARG API_INTERNAL_URL=http://api:8000
 ENV API_INTERNAL_URL=$API_INTERNAL_URL
+# The site's public address, for links and preview images in shared pages.
+ARG NEXT_PUBLIC_SITE_URL=http://localhost:3000
+ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN pnpm build

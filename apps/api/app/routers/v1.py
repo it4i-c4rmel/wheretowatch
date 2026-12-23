@@ -29,6 +29,7 @@ from app.schemas.api import (
     TrendingResponse,
 )
 from app.services.availability import MAX_TITLES, TitleKey, titles_availability
+from app.services.card import title_card
 from app.services.countries import list_countries, resolve_geo
 from app.services.events import record_events
 from app.services.providers import list_services
@@ -80,6 +81,29 @@ async def title(
     return await get_title(
         tmdb, cache, registry, media_type, tmdb_id, lang, country, sessions=sessions
     )
+
+
+@router.get(
+    "/titles/{media_type}/{tmdb_id}/card.jpg",
+    tags=["titles"],
+    response_class=Response,
+    responses={
+        200: {"content": {"image/jpeg": {}}, "description": "1200 x 630 JPEG"},
+        404: {"model": ErrorResponse, "description": "Unknown title"},
+        **_UPSTREAM_ERRORS,
+    },
+)
+async def card(
+    tmdb: TmdbDep,
+    cache: CacheDep,
+    lang: LocaleDep,
+    media_type: MediaType,
+    tmdb_id: Annotated[int, Path(ge=1)],
+) -> Response:
+    """The picture shown when someone shares the title's page (Open Graph image)."""
+    image, complete = await title_card(tmdb, cache, media_type, tmdb_id, lang)
+    keep = "public, max-age=604800" if complete else "no-store"
+    return Response(image, media_type="image/jpeg", headers={"Cache-Control": keep})
 
 
 def _title_keys(

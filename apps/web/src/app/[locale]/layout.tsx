@@ -11,6 +11,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { directionOf, LOCALE_CODES } from "@/i18n/locales";
 import { routing } from "@/i18n/routing";
+import { shareMetadata } from "@/lib/share";
 import { parseServices, SERVICES_COOKIE } from "@/lib/my-services";
 
 import "../globals.css";
@@ -53,6 +54,15 @@ export async function generateMetadata({ params }: Omit<Props, "children">): Pro
       canonical: `/${locale}`,
       languages: Object.fromEntries(LOCALE_CODES.map((code) => [code, `/${code}`])),
     },
+    // Drawn from the home page itself: `pnpm og:home` (scripts/render-home-cards.mjs).
+    ...shareMetadata({
+      locale,
+      title: t("title"),
+      description: t("description"),
+      image: `/og/home-${locale}.jpg`,
+      imageAlt: t("title"),
+      url: `/${locale}`,
+    }),
   };
 }
 

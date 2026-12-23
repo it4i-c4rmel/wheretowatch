@@ -36,7 +36,7 @@ The owner is not a developer: explain choices in plain language, give PowerShell
 
 | Area | Choice |
 |---|---|
-| API | Python 3.12, FastAPI, Pydantic v2 + pydantic-settings, httpx2 (async HTTP), redis-py asyncio, SQLAlchemy 2 async + asyncpg, Alembic, Pillow, PyYAML, tzdata, uv |
+| API | Python 3.12, FastAPI, Pydantic v2 + pydantic-settings, httpx2 (async HTTP), redis-py asyncio, SQLAlchemy 2 async + asyncpg, Alembic, Pillow, python-bidi, PyYAML, tzdata, uv |
 | API tests | pytest (+ anyio for async tests), `httpx2.MockTransport` serving TMDB fixtures, fakeredis, in-memory SQLite (aiosqlite) for catalog tests, ruff |
 | Web | Next.js 16 App Router, React 19, TypeScript 6.0, next-intl 4, Tailwind CSS 4, openapi-fetch + openapi-typescript, Vitest, pnpm 12, Node 26 |
 | Data | PostgreSQL 16 (Israeli catalog; analytics later), Redis 7 (cache, rate limits) |
@@ -54,7 +54,7 @@ apps/api/
   app/catalog/             Israeli catalog: base (SourceInfo, CatalogEntry), sources/ (freetv, lev, cinematheque, cellcom, disney_plus),
                            runner (sync), matcher (TMDB ids), review (manual fixes), repository, scheduler, __main__ (CLI)
   app/db/                  SQLAlchemy models + async session;  migrations/ (Alembic)
-  app/services/            business logic: search, titles (TMDB + catalog merge), countries (+ geo), providers (/v1/services), palette
+  app/services/            business logic: search, titles (TMDB + catalog merge), countries (+ geo), providers (/v1/services), palette, card (preview images)
   app/schemas/api.py       Pydantic response models (the public API contract)
   app/routers/             thin HTTP layer: health.py, v1.py (validate -> service -> schema)
   tests/                   pytest; conftest.py has FakeTmdb; fixtures/ holds TMDB-shaped JSON + saved source pages;
@@ -115,6 +115,7 @@ pnpm install
 pnpm dev                                       # http://localhost:3000
 pnpm lint ; pnpm typecheck ; pnpm format:check ; pnpm test ; pnpm build
 pnpm test:e2e                                  # browser tests (Chrome; own ports and fake data, ~1 min)
+pnpm og:home                                   # redraw the home page's preview images from the running site
 pnpm gen:api                                   # regenerate API types from openapi.json
 ```
 

@@ -4,12 +4,12 @@ Read with `PLAN.md` (architecture). Update after every milestone: tick tasks, lo
 
 ## Current status
 
-- **Phase:** 6 — Polish 🔄 (browser tests done; design polish next). Phases 0–5 are done (Disney+ estimate kept as is, 2026-12-23).
-- **Last updated:** 2026-12-23 (latest commit: "Add browser tests for the main flows")
+- **Phase:** 6 — Polish 🔄 (browser tests and preview images done; motion and PWA next). Phases 0–5 are done (Disney+ estimate kept as is, 2026-12-23).
+- **Last updated:** 2026-12-23 (latest commit: "Add preview images for shared links")
 - **Waiting on the owner:** nothing. The Disney+ checklist is dropped (the owner can't do it).
 - **Blockers:** none. TMDB token is in `.env` (personal, non-commercial developer key; never print or commit it).
 - **New session?** Paste `docs/next-session-prompt.md` (keep it current when the workflow changes).
-- **Tests:** API 201 · web 105 · browser 80 (20 tests × en/he × desktop/phone), all green; lint, typecheck, format and build clean.
+- **Tests:** API 214 · web 105 · browser 88 (22 tests × en/he × desktop/phone), all green; lint, typecheck, format and build clean.
 
 ### Live data (local Docker Postgres, 2026-12-23)
 | Source | Active items | Matched | Manual (by hand) | Unmatched |
@@ -37,7 +37,7 @@ Good titles for manual checks: *Tatami* `movie/1084066` (FreeTV + Cinematheque �
 | 4c. Nightly catalog sync | ✅ Done (2026-12-16) |
 | 4d. More Israeli sources + matcher review | ✅ Cinematheque VOD ✅, review CLI ✅, Cellcom tv+ ✅; Disney+ estimate kept as is (2026-12-23) |
 | 5. Analytics | ✅ Done (2026-12-16) |
-| 6. Polish | 🔄 Browser tests ✅ |
+| 6. Polish | 🔄 Browser tests ✅, preview images ✅ |
 | 7. Launch | ⏳ |
 
 ## Phase 0 — Foundations ✅
@@ -189,6 +189,8 @@ Owner's request (2026-12-16): be upfront about which services we know well, whic
 - [x] **Browser tests** (Playwright, `pnpm test:e2e` in `apps/web`, about a minute): 20 tests in English and Hebrew, desktop and 375 px phone. They build the web app and run it against the real API on made-up data (`apps/api/tests/e2e_server.py`: fake TMDB, fakeredis, in-memory SQLite with a small Israeli catalog) on ports 3100/8100, so Docker, the real database and TMDB aren't touched. Covered: language redirect + direction, search by keyboard and in Hebrew, trending, offer tabs and links, country switch, empty state, unsupported country, language switch, data outage, 404, My services (search labels, title pages, reload, old Disney+ choice, nothing sent to the API), and automatic accessibility checks (axe, WCAG 2.1 A/AA) of the main screens. Every test also fails on a console error or a request to an outside site. New CI job `e2e`
 - [x] **Bug found by them, fixed:** switching language on a title page dropped `?country=`, so a visitor looking at the UK could land on Israel. `LocaleSwitch` now keeps the query
 - [x] Planted bugs (wrong arrow direction in Hebrew, country not remembered, low-contrast text, old Disney+ choice ignored) are each caught; a stale trending row is caught by the unit test only
+- [x] **Preview images for shared links:** `GET /v1/titles/{type}/{id}/card.jpg?lang=` draws a 1200 × 630 JPEG (poster, title, original title, year, our name, on the poster's own blurred colors; mirrored for Hebrew), about 60–90 KB. Hebrew is put in reading order with `python-bidi`; titles in scripts our fonts lack (e.g. Japanese) are left off the picture. The home page has fixed cards (`public/og/home-{en,he}.jpg`, redrawn with `pnpm og:home`). `src/lib/share.ts` writes the Open Graph / X tags; a shared title keeps the sharer's country
+- [x] Verified in Docker with real titles (en + he) and by reading the tags a crawler gets; 13 API tests + 2 browser tests; planted bugs caught (brackets backwards, wrong direction, poster on the wrong side, missing letters, incomplete card cached). **Not checked in WhatsApp itself:** that needs the site online
 
 ## Decisions
 
@@ -277,6 +279,9 @@ Owner's request (2026-12-16): be upfront about which services we know well, whic
 | 2026-12-23 | A catalog source with a `tmdb_provider_id` uses `tmdb:<id>` as its offer key; the web app reads an old saved `catalog:disney_plus` as `tmdb:337` | Same service, one id: saved Disney+ choices match both TMDB's cards and our "likely" ones, and nobody has to tick it again |
 | 2026-12-23 | Browser tests run against the real API with fake TMDB data and an in-memory database, not mocked API responses or the Docker stack | Tests the whole path (web + API + catalog merge) with fixed answers; needs no token in CI and can't touch real data |
 | 2026-12-23 | Browser tests use the installed Google Chrome (`channel: "chrome"`), no Playwright browser download | Already on this computer and on GitHub's runners; Safari (WebKit) can be added before launch |
+| 2026-12-23 | Preview cards are drawn by the API with Pillow, not by Next's `ImageResponse` | `ImageResponse` doesn't lay out Hebrew and only makes PNGs, which get too large for WhatsApp with a poster in them; the API already handles posters |
+| 2026-12-23 | Cards show the title, not services or prices | Apps keep a preview for days, so availability on it would go stale; the link's text names the country |
+| 2026-12-23 | Two of the site's fonts (Fraunces, Frank Ruhl Libre; SIL OFL, licences included) are copied into `apps/api/app/assets/fonts` | The API needs font files to draw with |
 
 ## Next steps
 
@@ -285,5 +290,5 @@ In order. Each is one milestone: build, test, verify in Docker + browser, update
 1. **Disney+ estimate:** decided, kept as is (2026-12-23); don't ask again about the checklist or removing it.
 2. **Other Israeli services:** none left that we can sync. yes/Sting+, Kan and Reshet 13 block non-browser clients; HOT and Partner are behind logins. Options are the owner's: ask them for a feed or permission, user reports, or a partnership. Cellcom's showcase is only a sample of its library (e.g. *Avatar: The Last Airbender* is on Cellcom tv+ but not on the showcase; the full library needs a login). A **hand-kept list** (titles the owner has seen on a service, shown as partial) would fill such gaps and suit HOT/Partner too; the owner declined it for now (2026-12-16). Optional cleanup: Cellcom's 35 close calls (`review list --ties --source cellcom_tv`).
 3. **Later product options:** group TMDB channel variants ("Netflix Standard with Ads", "… Amazon Channel") under their parent service in the picker and on cards.
-4. **Phase 6 polish:** motion and transitions, PWA, OG images, a11y audit, Lighthouse; English copy says "in United Kingdom" (TMDB names have no article) — rephrase; send each page only its message namespaces. Run `pnpm test:e2e` after each design change and add a test for new flows. Before launch, consider a Safari (WebKit) run.
-5. **Phase 7 (deploy):** set `ANALYTICS_ADMIN_KEY`; the legal review should confirm the cookieless analytics need no consent banner; manual match decisions (`match_status = manual`) live only in the local database: add a `review export` / `import` (or copy the rows) before moving to a hosted Postgres. the visitor IP is only trustworthy behind a platform that overwrites `X-Forwarded-For` (Vercel, Cloudflare); keep `FORWARDED_ALLOW_IPS` limited to the web tier. Deploy `catalog-sync` next to the API. TMDB's commercial license is needed before any revenue.
+4. **Phase 6 polish:** motion and transitions, PWA, a11y audit, Lighthouse; English copy says "in United Kingdom" (TMDB names have no article) — rephrase; send each page only its message namespaces. Run `pnpm test:e2e` after each design change and add a test for new flows. Before launch, consider a Safari (WebKit) run.
+5. **Phase 7 (deploy):** set `ANALYTICS_ADMIN_KEY`; set `NEXT_PUBLIC_SITE_URL` to the public address when building `web` (preview images and links use it), then share a title in WhatsApp to check its card; the legal review should confirm the cookieless analytics need no consent banner; manual match decisions (`match_status = manual`) live only in the local database: add a `review export` / `import` (or copy the rows) before moving to a hosted Postgres. the visitor IP is only trustworthy behind a platform that overwrites `X-Forwarded-For` (Vercel, Cloudflare); keep `FORWARDED_ALLOW_IPS` limited to the web tier. Deploy `catalog-sync` next to the API. TMDB's commercial license is needed before any revenue.

@@ -83,6 +83,7 @@ Browser ──> Next.js (SSR, i18n, locale routing in proxy.ts)
 - `GET /health`: liveness.
 - `GET /v1/search?q=&lang=&page=`: autocomplete items (id, media_type, title, original_title, year, poster). Hebrew queries search TMDB in he-IL.
 - `GET /v1/titles/{media_type}/{id}?lang=&country=`: details, `palette`, `availability` (`country`, `has_offers`, `offers {stream, rent, buy, free}`, `available_in`), `attribution`.
+- `GET /v1/titles/{media_type}/{id}/card.jpg?lang=`: the preview picture for shared links (1200 × 630 JPEG, `app/services/card.py`; not cached in Redis, `Cache-Control` 7 days, `no-store` if the poster didn't load).
 - `GET /v1/availability?titles=movie:1,tv:2&country=&lang=`: which services have each of up to 8 titles (key, name, cheapest offer type, estimated), for marking search results. Never told which services the visitor has.
 - `GET /v1/countries?lang=`: enabled countries with names, plus `default`.
 - `GET /v1/geo?lang=`: detected country and the country to preselect.
@@ -197,7 +198,7 @@ Anonymous and append-only. Privacy choices are the owner's (2026-12-16): **cooki
 `SearchCombobox`, `CountryPicker` (native `<dialog>`: bottom sheet on phones, panel on desktop; filter box above 6 countries), `MyServicesPicker` (top 24 + the visitor's own, filter, "Show all"), `OfferTabs` (WAI-ARIA tabs, arrow keys follow reading direction), `Flag` (server-only SVG), `LocaleSwitch`, `ErrorState`.
 
 ### Mobile-first details
-Touch targets ≥ 44 px, safe-area insets, `inputmode="search"`. **Planned (Phase 6):** PWA manifest, OG images, Lighthouse ≥ 90 mobile.
+Touch targets ≥ 44 px, safe-area insets, `inputmode="search"`. **Planned (Phase 6):** PWA manifest, Lighthouse ≥ 90 mobile.
 
 ---
 
@@ -214,7 +215,7 @@ Touch targets ≥ 44 px, safe-area insets, `inputmode="search"`. **Planned (Phas
 | **4c. Nightly sync** ✅ | `catalog-sync` service, catch-up, `status` health check | Catalogs refresh without manual runs |
 | **4d. More Israeli sources** ✅ | Cinematheque VOD ✅; matcher overrides + review CLI ✅; Cellcom tv+ showcase ✅ (yes/Sting+ block our client); Disney+ estimate kept as is | More Israeli titles, fewer wrong matches |
 | **5. Analytics** ✅ | Event tables, batched writer, beacon events, rollups, `/v1/stats/trending` | Events land; trending returns expected titles |
-| **6. Polish** | Playwright E2E ✅; motion, transitions, PWA, OG images, a11y audit, Lighthouse ≥ 90 | Design QA on iOS Safari, Android Chrome, desktop |
+| **6. Polish** | Playwright E2E ✅; OG images ✅; motion, transitions, PWA, a11y audit, Lighthouse ≥ 90 | Design QA on iOS Safari, Android Chrome, desktop |
 | **7. Launch** | Deploy (incl. catalog-sync), Sentry, uptime, consent banner, TMDB commercial-license / JustWatch compliance review, production XFF trust | Public URL live |
 
 ---

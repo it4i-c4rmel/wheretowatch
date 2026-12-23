@@ -18,6 +18,7 @@ import { Link, redirect } from "@/i18n/navigation";
 import { countOffers } from "@/lib/analytics";
 import { ApiRequestError, type TitleResponse } from "@/lib/api/client";
 import { getTitle, resolveCountry } from "@/lib/api/server";
+import { shareMetadata, titleCardUrl } from "@/lib/share";
 import { ambientColors, nonEmptyKinds, parseTitleParams, splitRuntime } from "@/lib/title";
 
 type Params = { locale: Locale; type: string; id: string };
@@ -60,12 +61,16 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     title: name,
     description,
     alternates: { canonical: `/${p.locale}/title/${title.media_type}/${title.id}` },
-    openGraph: {
+    ...shareMetadata({
+      locale: p.locale,
       title: name,
       description,
       type: title.media_type === "movie" ? "video.movie" : "video.tv_show",
-      images: title.poster_url ? [title.poster_url] : undefined,
-    },
+      image: titleCardUrl(title.media_type, title.id, p.locale),
+      imageAlt: t("poster", { title: title.title }),
+      // Keeps the sharer's country: the description names it.
+      url: `/${p.locale}/title/${title.media_type}/${title.id}?country=${ctx.country}`,
+    }),
   };
 }
 
