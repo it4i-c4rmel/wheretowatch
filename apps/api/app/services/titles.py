@@ -128,11 +128,11 @@ def catalog_offer_groups(
     for item, source in rows:
         group = "free" if item.offer_type == "free" else item.offer_type
         offers = groups.setdefault(group, [])
-        if any(o.key == f"catalog:{source.key}" for o in offers):
+        if any(o.key == source.offer_key for o in offers):
             continue  # a service listing one title twice (e.g. two seasons) shows once
         offers.append(
             Offer(
-                key=f"catalog:{source.key}",
+                key=source.offer_key,
                 source="catalog",
                 provider_id=source.tmdb_provider_id,
                 name=source.name_he if ui_locale == "he" else source.name_en,

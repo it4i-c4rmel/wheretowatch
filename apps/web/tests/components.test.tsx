@@ -287,7 +287,7 @@ describe("OfferTabs", () => {
   it("labels estimated offers and explains them, without a link", () => {
     const disney = {
       ...tmdb(337, "Disney+"),
-      key: "catalog:disney_plus",
+      key: "tmdb:337",
       source: "catalog" as const,
       estimated: true,
     };

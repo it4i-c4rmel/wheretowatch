@@ -5,11 +5,11 @@ Read with `PLAN.md` (architecture). Update after every milestone: tick tasks, lo
 ## Current status
 
 - **Phase:** 5 — Analytics ✅ (events, web beacons, nightly rollups + 90-day cleanup, admin trending/search stats). Phase 4d is done too (Disney+ estimate kept as is, 2026-12-23). Next: Next steps 2.
-- **Last updated:** 2026-12-23 (latest commit: "Mark search results that are on the visitor's services")
+- **Last updated:** 2026-12-23 (latest commit: "Treat both Disney+ entries as one service in My services")
 - **Waiting on the owner:** nothing. The Disney+ checklist is dropped (the owner can't do it).
 - **Blockers:** none. TMDB token is in `.env` (personal, non-commercial developer key; never print or commit it).
 - **New session?** Paste `docs/next-session-prompt.md` (keep it current when the workflow changes).
-- **Tests:** API 201 · web 104, all green; lint, typecheck, format and build clean.
+- **Tests:** API 201 · web 105, all green; lint, typecheck, format and build clean.
 
 ### Live data (local Docker Postgres, 2026-12-23)
 | Source | Active items | Matched | Manual (by hand) | Unmatched |
@@ -265,15 +265,16 @@ Owner's request (2026-12-16): be upfront about which services we know well, whic
 | 2026-12-16 | Home page "Trending in {country}" row from a public endpoint: titles only, each seen by ≥ 3 different visitors in 72 h, cached 10 min, hidden under 3 titles | Owner asked for it; the visitor minimum keeps one person's viewing off the page and filters noise; the cache keeps the home page fast; the row follows the chosen country (config-driven, not hardcoded to Israel) |
 | 2026-12-16 | Title pages show what we check, partly check and can't check per country; the empty state says "not found on the services we check" | Owner: be upfront so visitors check the services we can't see; "not available" claimed more than we know |
 | 2026-12-16 | The "not checked" list is config (`countries.yaml`), the "partly checked" list comes from source flags | Adding a service we can't see is a one-line change; partial/estimated is already known per source |
-| 2026-12-23 | Disney+ estimate kept as is; the checklist is dropped | Owner's choice. TMDB now lists Disney+ in Israel itself (provider 337, 2,512 titles), and its data already wins per title: before that day's sync, 758 of our 851 estimated titles were confirmed by it; the other 93 still show as "Likely available" |
+| 2026-12-23 | Disney+ estimate kept as is; the checklist is dropped | Owner's choice. TMDB now lists Disney+ in Israel itself (provider 337, 2,512 titles), and its data already wins per title: checked title by title after that day's sync, it confirms 737 of our 820 estimated titles; the other 83 still show as "Likely available" |
 | 2026-12-23 | Search results are marked through a separate batch lookup, not inside `/v1/search`, and it returns every service | Suggestions stay as fast as before; "My services" never leaves the device (the browser does the comparing); only visitors with saved services cause the extra TMDB calls (up to 8 per new search, cached 6 h) |
 | 2026-12-23 | An unmarked search result says nothing (no "not on your services") | We can't see every service, so silence is honest; the title page explains coverage |
+| 2026-12-23 | A catalog source with a `tmdb_provider_id` uses `tmdb:<id>` as its offer key; the web app reads an old saved `catalog:disney_plus` as `tmdb:337` | Same service, one id: saved Disney+ choices match both TMDB's cards and our "likely" ones, and nobody has to tick it again |
 
 ## Next steps
 
 In order. Each is one milestone: build, test, verify in Docker + browser, update this file, commit.
 
-1. **Disney+ estimate:** decided, kept as is (2026-12-23); don't ask again about the checklist or removing it. Known leftover from TMDB now listing Disney+ in Israel: a visitor who saved `catalog:disney_plus` in My services doesn't get the "Yours" badge on TMDB's `tmdb:337` cards.
+1. **Disney+ estimate:** decided, kept as is (2026-12-23); don't ask again about the checklist or removing it.
 2. **Other Israeli services:** none left that we can sync. yes/Sting+, Kan and Reshet 13 block non-browser clients; HOT and Partner are behind logins. Options are the owner's: ask them for a feed or permission, user reports, or a partnership. Cellcom's showcase is only a sample of its library (e.g. *Avatar: The Last Airbender* is on Cellcom tv+ but not on the showcase; the full library needs a login). A **hand-kept list** (titles the owner has seen on a service, shown as partial) would fill such gaps and suit HOT/Partner too; the owner declined it for now (2026-12-16). Optional cleanup: Cellcom's 35 close calls (`review list --ties --source cellcom_tv`).
 3. **Later product options:** group TMDB channel variants ("Netflix Standard with Ads", "… Amazon Channel") under their parent service in the picker and on cards.
 4. **Phase 6 polish:** motion and transitions, PWA, OG images, a11y audit, Lighthouse; English copy says "in United Kingdom" (TMDB names have no article) — rephrase; send each page only its message namespaces. **Playwright E2E** (en + he, mobile + desktop) isn't set up yet; flows are verified by hand. Add it before Phase 7.

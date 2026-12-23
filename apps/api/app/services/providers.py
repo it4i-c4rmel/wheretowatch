@@ -79,7 +79,7 @@ async def _catalog_services(
     return [
         (
             ServiceOut(
-                key=f"catalog:{s.key}",
+                key=s.offer_key,
                 source="catalog",
                 name=s.name_he if ui_locale == "he" else s.name_en,
                 partial=s.partial,

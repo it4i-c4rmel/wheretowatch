@@ -105,7 +105,7 @@ def test_each_title_lists_its_services_once_by_the_cheapest_way(client: TestClie
     assert by_title(response.json()) == {
         "movie:1": [
             ("tmdb:8", "stream"),
-            ("catalog:disney_plus", "stream"),
+            ("tmdb:337", "stream"),
             ("tmdb:2", "rent"),  # also for sale: listed once
             ("catalog:lev_vod", "rent"),
         ],

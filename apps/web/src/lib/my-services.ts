@@ -1,7 +1,7 @@
 /**
  * "My services": the streaming services a visitor has, saved in a cookie on their
  * device (no account, never sent to the API). Keys are the API's `Offer.key` values:
- * `tmdb:<provider id>` or `catalog:<source>`.
+ * `tmdb:<provider id>`, or `catalog:<source>` for a service TMDB doesn't know.
  */
 
 export const SERVICES_COOKIE = "WTW_SERVICES";
@@ -9,7 +9,10 @@ export const MAX_SERVICES = 40;
 const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
 const KEY = /^(tmdb:\d{1,7}|catalog:[a-z0-9_]{1,40})$/;
 
-/** Cookie value -> valid, unique keys (anything else is dropped). */
+/** Services saved under an id we no longer use: our Disney+ estimate now shares TMDB's. */
+const RENAMED: Readonly<Record<string, string>> = { "catalog:disney_plus": "tmdb:337" };
+
+/** Cookie value -> valid, unique, current keys (anything else is dropped). */
 export function parseServices(value: string | null | undefined): string[] {
   if (!value) return [];
   let decoded: string;
@@ -18,7 +21,10 @@ export function parseServices(value: string | null | undefined): string[] {
   } catch {
     return [];
   }
-  const keys = decoded.split(",").filter((key) => KEY.test(key));
+  const keys = decoded
+    .split(",")
+    .filter((key) => KEY.test(key))
+    .map((key) => RENAMED[key] ?? key);
   return [...new Set(keys)].slice(0, MAX_SERVICES);
 }
 

@@ -68,6 +68,11 @@ describe("saved services", () => {
     expect(parseServices(serializeServices(many))).toHaveLength(MAX_SERVICES);
   });
 
+  it("carries over a Disney+ choice saved under the old id, once", () => {
+    expect(parseServices("tmdb%3A8%2Ccatalog%3Adisney_plus")).toEqual(["tmdb:8", "tmdb:337"]);
+    expect(parseServices("tmdb:337,catalog:disney_plus")).toEqual(["tmdb:337"]);
+  });
+
   it("toggles keys and ignores invalid ones", () => {
     expect(toggleService(["tmdb:8"], "catalog:lev_vod")).toEqual(["tmdb:8", "catalog:lev_vod"]);
     expect(toggleService(["tmdb:8", "catalog:lev_vod"], "tmdb:8")).toEqual(["catalog:lev_vod"]);

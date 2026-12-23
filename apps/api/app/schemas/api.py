@@ -40,7 +40,10 @@ class Price(BaseModel):
 
 
 class Offer(BaseModel):
-    key: str = Field(description="Stable id: 'tmdb:<provider_id>' or 'catalog:<source>'")
+    key: str = Field(
+        description="The service's stable id: 'tmdb:<provider_id>', or 'catalog:<source>' "
+        "for a service TMDB doesn't know"
+    )
     source: Literal["tmdb", "catalog"] = Field(
         description="tmdb: JustWatch data via TMDB; catalog: our own sync of the service"
     )

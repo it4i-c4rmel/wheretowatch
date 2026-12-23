@@ -99,7 +99,7 @@ def test_catalog_services_first_then_tmdb_by_display_order(client: TestClient) -
     body = client.get("/v1/services", params={"country": "il", "lang": "he"}).json()
 
     assert body["country"] == "IL"
-    assert keys(body) == ["catalog:freetv", "catalog:disney_plus", "tmdb:8", "tmdb:2"]
+    assert keys(body) == ["catalog:freetv", "tmdb:337", "tmdb:8", "tmdb:2"]
     netflix = body["services"][2]
     assert netflix["name"] == "Netflix"  # trimmed, listed once across movie + tv
     assert netflix["logo_url"] == "https://image.tmdb.org/t/p/w92/8.png"

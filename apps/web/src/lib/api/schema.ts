@@ -398,7 +398,7 @@ export interface components {
         Offer: {
             /**
              * Key
-             * @description Stable id: 'tmdb:<provider_id>' or 'catalog:<source>'
+             * @description The service's stable id: 'tmdb:<provider_id>', or 'catalog:<source>' for a service TMDB doesn't know
              */
             key: string;
             /**

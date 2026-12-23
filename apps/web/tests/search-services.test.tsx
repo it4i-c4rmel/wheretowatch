@@ -29,13 +29,13 @@ const service = (
 const NETFLIX = service("tmdb:8", "Netflix");
 const FREETV = service("catalog:freetv", "FreeTV", "free");
 const LEV = service("catalog:lev_vod", "Lev VOD", "rent");
-const DISNEY = service("catalog:disney_plus", "Disney+", "stream", true);
+const DISNEY = service("tmdb:337", "Disney+", "stream", true);
 
 describe("watchOnMine", () => {
   const all = [NETFLIX, FREETV, LEV, DISNEY, service("tmdb:2", "Apple TV", "buy")];
   it.each([
     [["tmdb:8", "catalog:freetv", "catalog:lev_vod"], { how: "on", names: ["Netflix", "FreeTV"] }],
-    [["catalog:lev_vod", "catalog:disney_plus"], { how: "likely", names: ["Disney+"] }],
+    [["catalog:lev_vod", "tmdb:337"], { how: "likely", names: ["Disney+"] }],
     [["catalog:lev_vod", "tmdb:2"], { how: "rent", names: ["Lev VOD"] }],
     [["tmdb:2"], { how: "buy", names: ["Apple TV"] }],
     [["tmdb:999"], null],

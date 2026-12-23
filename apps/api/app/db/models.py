@@ -52,6 +52,14 @@ class CatalogSource(Base):
     last_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_sync_ok: Mapped[bool | None] = mapped_column(Boolean)
 
+    @property
+    def offer_key(self) -> str:
+        """The service's id in the API. One TMDB also knows uses TMDB's, so a visitor who
+        has it (e.g. Disney+) is recognized whichever side an offer comes from."""
+        if self.tmdb_provider_id is not None:
+            return f"tmdb:{self.tmdb_provider_id}"
+        return f"catalog:{self.key}"
+
 
 class CatalogItem(Base):
     __tablename__ = "catalog_items"

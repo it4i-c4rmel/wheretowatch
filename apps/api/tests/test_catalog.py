@@ -724,7 +724,8 @@ async def test_estimated_offers_are_labeled(catalog_client) -> None:
     il = client.get("/v1/titles/movie/27205", params={"country": "IL"}).json()["availability"]
 
     (offer,) = il["offers"]["stream"]
-    assert offer["estimated"] is True and offer["key"] == "catalog:disney_plus"
+    assert offer["estimated"] is True and offer["source"] == "catalog"
+    assert offer["key"] == "tmdb:8"  # the service's TMDB id, so "My services" recognizes it
     assert offer["url"] is None
 
 
