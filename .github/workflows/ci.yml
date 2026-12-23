@@ -58,7 +58,7 @@ jobs:
       - run: pnpm build
 
   e2e:
-    name: Browser tests (en + he, desktop + phone)
+    name: Browser tests (en + he, desktop + phone, Chrome + Safari's engine)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -80,6 +80,7 @@ jobs:
       - run: uv sync --frozen
         working-directory: apps/api
       - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps webkit
       # Uses the runner's own Google Chrome and made-up data: no secrets, no TMDB.
       - run: pnpm test:e2e
       - uses: actions/upload-artifact@v4

@@ -117,7 +117,8 @@ Web (`apps/web`):
 pnpm install
 pnpm dev                                       # http://localhost:3000
 pnpm lint ; pnpm typecheck ; pnpm format:check ; pnpm test ; pnpm build
-pnpm test:e2e                                  # browser tests (Chrome; own ports and fake data, ~1 min)
+pnpm test:e2e                                  # browser tests (Chrome + Safari's engine; own ports and fake data, ~2 min)
+pnpm exec playwright install webkit            # once per computer: Safari's engine for them
 pnpm og:home                                   # redraw the home page's preview images from the running site
 pnpm gen:api                                   # regenerate API types from openapi.json
 ```

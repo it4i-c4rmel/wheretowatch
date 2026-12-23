@@ -215,7 +215,7 @@ Touch targets ≥ 44 px, safe-area insets, `inputmode="search"`. Installable: a 
 | **4c. Nightly sync** ✅ | `catalog-sync` service, catch-up, `status` health check | Catalogs refresh without manual runs |
 | **4d. More Israeli sources** ✅ | Cinematheque VOD ✅; matcher overrides + review CLI ✅; Cellcom tv+ showcase ✅ (yes/Sting+ block our client); Disney+ estimate kept as is | More Israeli titles, fewer wrong matches |
 | **5. Analytics** ✅ | Event tables, batched writer, beacon events, rollups, `/v1/stats/trending` | Events land; trending returns expected titles |
-| **6. Polish** | Playwright E2E ✅; OG images ✅; installable app ✅; motion ✅; a11y audit ✅; Lighthouse ≥ 90 ✅; Safari run | Design QA on iOS Safari, Android Chrome, desktop |
+| **6. Polish** | Playwright E2E ✅; OG images ✅; installable app ✅; motion ✅; a11y audit ✅; Lighthouse ≥ 90 ✅; WebKit run ✅ | Design QA on iOS Safari, Android Chrome, desktop |
 | **7. Launch** | Deploy (incl. catalog-sync), Sentry, uptime, consent banner, TMDB commercial-license / JustWatch compliance review, production XFF trust | Public URL live |
 
 ---

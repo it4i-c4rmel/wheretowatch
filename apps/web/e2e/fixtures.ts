@@ -186,8 +186,11 @@ export class App {
         const image = new Image();
         image.src = `data:image/png;base64,${png}`;
         await image.decode();
-        const canvas = new OffscreenCanvas(image.width, image.height);
-        const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+        const context = (width: number, height: number) => {
+          const canvas = Object.assign(document.createElement("canvas"), { width, height });
+          return canvas.getContext("2d", { willReadFrequently: true })!;
+        };
+        const ctx = context(image.width, image.height);
         ctx.drawImage(image, 0, 0);
         const luminance = (rgb: ArrayLike<number>) => {
           const [r, g, b] = [0, 1, 2].map((i) => {
@@ -196,7 +199,7 @@ export class App {
           }) as [number, number, number];
           return 0.2126 * r + 0.7152 * g + 0.0722 * b;
         };
-        const swatch = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true })!;
+        const swatch = context(1, 1);
         const rgba = (color: string) => {
           swatch.clearRect(0, 0, 1, 1);
           swatch.fillStyle = color;

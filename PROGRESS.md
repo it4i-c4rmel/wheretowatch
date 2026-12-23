@@ -4,12 +4,12 @@ Read with `PLAN.md` (architecture). Update after every milestone: tick tasks, lo
 
 ## Current status
 
-- **Phase:** 6 — Polish 🔄 (browser tests, preview images, installing as an app, motion, accessibility and speed done; a Safari check is left). Phases 0–5 are done (Disney+ estimate kept as is, 2026-12-23).
-- **Last updated:** 2026-12-23 (latest commit: "Keep text readable and keyboard focus visible")
+- **Phase:** 6 — Polish 🔄 (browser tests, preview images, installing as an app, motion, accessibility, speed and Safari's engine done; next is Phase 7, launch). Phases 0–5 are done (Disney+ estimate kept as is, 2026-12-23).
+- **Last updated:** 2026-12-23 (latest commit: "Test in Safari's engine and catch early typing")
 - **Waiting on the owner:** nothing. The Disney+ checklist is dropped (the owner can't do it).
 - **Blockers:** none. TMDB token is in `.env` (personal, non-commercial developer key; never print or commit it).
 - **New session?** Paste `docs/next-session-prompt.md` (keep it current when the workflow changes).
-- **Tests:** API 214 · web 109 · browser 124 (31 tests × en/he × desktop/phone), all green; lint, typecheck, format and build clean.
+- **Tests:** API 214 · web 109 · browser 192 (32 tests × en/he × desktop/phone in Chrome + iPhone size in WebKit), all green; lint, typecheck, format and build clean.
 
 ### Live data (local Docker Postgres, 2026-12-23)
 | Source | Active items | Matched | Manual (by hand) | Unmatched |
@@ -199,7 +199,9 @@ Owner's request (2026-12-16): be upfront about which services we know well, whic
 - [x] **Accessibility and speed audit** (Lighthouse 13.8 on the Docker site, simulated slow phone, en + he). Before: home 99–100, title 90 for speed, 100 for accessibility, best practices and SEO. After: home 100, title 90–93 (largest picture 3.6 s → 3.1–3.3 s); desktop 98–100
 - [x] **Found by our own checks, not by Lighthouse, and fixed:** faint text over bright backdrops and posters (down to about 1:1 on a white picture), no focus ring on the search field and the sheets' filter boxes, focus rings cut off in the country list and trending row, a half-visible trending poster not scrolling into view on focus
 - [x] Phones load smaller TMDB pictures (`src/lib/image-loader.ts`); the page's texts sent to the browser leave out four server-only namespaces (`src/i18n/client-messages.ts`); English no longer says "in United Kingdom"
-- [x] Tests: `expectReadable` (text against the real pixels behind it), `expectFocusVisible`, and no sideways scroll at 320 px; the checks failed on the old design, and a planted cut-off ring is caught. axe now also runs WCAG 2.2 AA and best-practice rules. **Not checked:** Safari, a real screen reader
+- [x] Tests: `expectReadable` (text against the real pixels behind it), `expectFocusVisible`, and no sideways scroll at 320 px; the checks failed on the old design, and a planted cut-off ring is caught. axe now also runs WCAG 2.2 AA and best-practice rules. **Not checked:** a real screen reader
+- [x] **Safari's engine** (Playwright WebKit 27.2, iPhone size): all browser tests also run in it (`en-iphone`, `he-iphone`; once per computer: `pnpm exec playwright install webkit`). Walked through the Docker site in it, en + he. Only difference left: the sheets close at once instead of sliding out (Safari has no `overlay` transition). **Not checked:** a real iPhone (launch list)
+- [x] **Bug found by it, fixed (all browsers):** text typed in the search box before the page's code had loaded stayed there but never searched. `SearchCombobox` now picks it up; a test holds the code back and types
 
 ## Decisions
 
@@ -297,6 +299,7 @@ Owner's request (2026-12-16): be upfront about which services we know well, whic
 | 2026-12-23 | Only trending posters travel to the title page, not search results | Two posters of one title on a page can't share a transition name; from search the page crossfades |
 | 2026-12-23 | `next/image` uses our own loader that picks one of TMDB's sizes (replaces `unoptimized`) | Phones get smaller pictures, still straight from TMDB's CDN with no server work |
 | 2026-12-23 | Contrast is guarded for the worst case (white backdrop, bright poster): solid-looking glass, an earlier backdrop fade, bright poster colors toned down, slightly lighter grey text | Works for any title without analyzing each picture |
+| 2026-12-23 | Browser tests also run in WebKit, at iPhone size only | Most Safari visitors will be on iPhones; it's the closest check possible without one |
 
 ## Next steps
 
@@ -305,5 +308,5 @@ In order. Each is one milestone: build, test, verify in Docker + browser, update
 1. **Disney+ estimate:** decided, kept as is (2026-12-23); don't ask again about the checklist or removing it.
 2. **Other Israeli services:** none left that we can sync. yes/Sting+, Kan and Reshet 13 block non-browser clients; HOT and Partner are behind logins. Options are the owner's: ask them for a feed or permission, user reports, or a partnership. Cellcom's showcase is only a sample of its library (e.g. *Avatar: The Last Airbender* is on Cellcom tv+ but not on the showcase; the full library needs a login). A **hand-kept list** (titles the owner has seen on a service, shown as partial) would fill such gaps and suit HOT/Partner too; the owner declined it for now (2026-12-16). Optional cleanup: Cellcom's 35 close calls (`review list --ties --source cellcom_tv`).
 3. **Later product options:** group TMDB channel variants ("Netflix Standard with Ads", "… Amazon Channel") under their parent service in the picker and on cards.
-4. **Phase 6 polish, last item:** run the browser tests in Safari's engine (Playwright WebKit; needs a browser download, ask first) and fix what differs. Run `pnpm test:e2e` after each design change and add a test for new flows.
+4. **Phase 6 polish:** done (2026-12-23). Run `pnpm test:e2e` after each design change and add a test for new flows.
 5. **Phase 7 (deploy):** set `ANALYTICS_ADMIN_KEY`; set `NEXT_PUBLIC_SITE_URL` to the public address when building `web` (preview images and links use it), then share a title in WhatsApp to check its card, and install the app on an Android phone and an iPhone; the legal review should confirm the cookieless analytics need no consent banner; manual match decisions (`match_status = manual`) live only in the local database: add a `review export` / `import` (or copy the rows) before moving to a hosted Postgres. the visitor IP is only trustworthy behind a platform that overwrites `X-Forwarded-For` (Vercel, Cloudflare); keep `FORWARDED_ALLOW_IPS` limited to the web tier. Deploy `catalog-sync` next to the API. TMDB's commercial license is needed before any revenue.

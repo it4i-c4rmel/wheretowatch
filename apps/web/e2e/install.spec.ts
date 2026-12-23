@@ -20,7 +20,11 @@ async function pngSize(page: Page, src: string) {
   return `${body.readUInt32BE(16)}x${body.readUInt32BE(20)}`;
 }
 
-test("can be installed as an app that opens in the page's language", async ({ app, page }) => {
+test("can be installed as an app that opens in the page's language", async ({
+  app,
+  page,
+  browserName,
+}) => {
   await app.open(TITLES.inception.path, "IL");
   const href = await page.locator('link[rel="manifest"]').getAttribute("href");
   const response = await page.request.get(href!);
@@ -37,6 +41,8 @@ test("can be installed as an app that opens in the page's language", async ({ ap
   for (const icon of manifest.icons) expect(await pngSize(page, icon.src)).toBe(icon.sizes);
   expect(manifest.icons.some((i) => i.purpose === "maskable")).toBe(true);
 
+  // iPhones have no such check: they install any page from the share menu.
+  if (browserName !== "chromium") return;
   // Chrome's own verdict. Test windows are private ones, which never offer to install.
   const chrome = await page.context().newCDPSession(page);
   const { installabilityErrors } = await chrome.send("Page.getInstallabilityErrors");

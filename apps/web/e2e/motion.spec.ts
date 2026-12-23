@@ -98,7 +98,10 @@ test("the country sheet slides in and out", async ({ app, page }) => {
     ratio: 1,
   });
   await page.keyboard.press("Escape");
-  await expect.poll(() => moves(page, "translate")).toHaveLength(2);
+  // Safari can't keep a closing dialog on screen yet, so there it closes at once.
+  if (await page.evaluate(() => CSS.supports("overlay: auto"))) {
+    await expect.poll(() => moves(page, "translate")).toHaveLength(2);
+  }
   await expect(dialog).toBeHidden();
 });
 

@@ -25,6 +25,21 @@ test("searches with the keyboard and opens the title", async ({ app, page }) => 
   ).toBeVisible();
 });
 
+test("searches for what was typed before the page finished loading", async ({ app, page }) => {
+  let release = () => {};
+  const loaded = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/_next/static/chunks/*.js", async (route) => {
+    await loaded;
+    await route.continue();
+  });
+  await page.goto(`/${app.locale}`, { waitUntil: "commit" });
+  await app.searchBox.pressSequentially("Inception");
+  await expect(page.getByRole("option")).toHaveCount(0);
+  release();
+  await expect(page.getByRole("option")).toContainText(TITLES.inception[app.locale]);
+  await expect(app.searchBox).toHaveValue("Inception");
+});
+
 test("finds a title by its Hebrew name in either language", async ({ app }) => {
   await app.open();
   const options = await app.search("הסנדק");

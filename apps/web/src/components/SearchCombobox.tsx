@@ -71,6 +71,14 @@ export function SearchCombobox({ country, compact = false }: Props) {
     expanded && mine.length > 0,
   );
 
+  // On a slow connection people type before this code has loaded: pick up what they typed.
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!input?.value) return;
+    setQuery(input.value);
+    setOpen(document.activeElement === input);
+  }, []);
+
   useEffect(() => {
     if (tooShort || sessionCache.has(key)) return;
     const controller = new AbortController();
@@ -228,7 +236,7 @@ export function SearchCombobox({ country, compact = false }: Props) {
         role="listbox"
         aria-label={t("label")}
         hidden={!expanded}
-        className={`rise bg-ink-raised/95 border-line absolute inset-x-0 top-full z-30 mt-2 max-h-[min(65vh,30rem)] overflow-y-auto rounded-2xl border p-1.5 shadow-2xl shadow-black/50 backdrop-blur-xl transition-opacity ${
+        className={`rise bg-ink-raised border-line absolute inset-x-0 top-full z-30 mt-2 max-h-[min(65vh,30rem)] overflow-y-auto rounded-2xl border p-1.5 shadow-2xl shadow-black/50 transition-opacity ${
           status === "loading" && shown.length ? "opacity-60" : ""
         }`}
       >

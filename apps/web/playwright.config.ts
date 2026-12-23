@@ -17,6 +17,8 @@ const phone = {
   channel: "chrome",
 };
 const desktop = { ...devices["Desktop Chrome"], channel: "chrome" };
+// Safari's engine (WebKit), at iPhone size: `pnpm exec playwright install webkit` once.
+const iphone = { ...devices["iPhone 15"], viewport: { width: 375, height: 812 } };
 
 export default defineConfig<AppOptions>({
   testDir: "./e2e",
@@ -35,6 +37,8 @@ export default defineConfig<AppOptions>({
     { name: "he-desktop", use: { ...desktop, appLocale: "he", locale: "he-IL" } },
     { name: "en-phone", use: { ...phone, appLocale: "en", locale: "en-US" } },
     { name: "he-phone", use: { ...phone, appLocale: "he", locale: "he-IL" } },
+    { name: "en-iphone", use: { ...iphone, appLocale: "en", locale: "en-US" } },
+    { name: "he-iphone", use: { ...iphone, appLocale: "he", locale: "he-IL" } },
   ],
   webServer: [
     {
