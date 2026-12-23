@@ -57,6 +57,39 @@ jobs:
         run: pnpm gen:api && git diff --exit-code -- src/lib/api/schema.ts
       - run: pnpm build
 
+  e2e:
+    name: Browser tests (en + he, desktop + phone)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: apps/web/package.json
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+      - run: uv sync --frozen
+        working-directory: apps/api
+      - run: pnpm install --frozen-lockfile
+      # Uses the runner's own Google Chrome and made-up data: no secrets, no TMDB.
+      - run: pnpm test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-test-report
+          path: apps/web/.playwright/
+          include-hidden-files: true
+          retention-days: 7
+
   docker:
     name: Docker images build
     runs-on: ubuntu-latest

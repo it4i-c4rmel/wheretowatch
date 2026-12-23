@@ -57,7 +57,8 @@ apps/api/
   app/services/            business logic: search, titles (TMDB + catalog merge), countries (+ geo), providers (/v1/services), palette
   app/schemas/api.py       Pydantic response models (the public API contract)
   app/routers/             thin HTTP layer: health.py, v1.py (validate -> service -> schema)
-  tests/                   pytest; conftest.py has FakeTmdb; fixtures/ holds TMDB-shaped JSON + saved source pages
+  tests/                   pytest; conftest.py has FakeTmdb; fixtures/ holds TMDB-shaped JSON + saved source pages;
+                           e2e_server.py = the API on made-up data for the web app's browser tests
 apps/web/
   src/proxy.ts             locale redirect (Next 16 "proxy" = middleware)
   src/i18n/                locales.ts (registry), routing, request, navigation (locale-aware Link)
@@ -69,6 +70,7 @@ apps/web/
   messages/{en,he}.json    UI strings (ICU); keys must match across locales
   eslint-rules/            logical-property lint rule;  scripts/ CSS logical-property check
   tests/                   Vitest
+  e2e/                     Playwright browser tests (fixtures.ts: the `app` helper); playwright.config.ts
 PLAN.md  PROGRESS.md  docker-compose.yml  .env.example
 ```
 
@@ -82,6 +84,7 @@ Layering: routers → services → clients. Routers hold no business logic; only
 - **Catalog sources:** a class with `info: SourceInfo` and `async fetch(ctx: SyncContext) -> list[CatalogEntry]`; fetch only via `ctx.http` (PoliteHttp) or `ctx.tmdb`; use `ctx.known` to skip re-fetching details for items already stored. Parse functions are pure and tested with small saved fixtures. A new DB column needs an Alembic migration (`uv run alembic revision -m "..."`, then check `uv run alembic check`).
 - TMDB fixtures follow `<endpoint>_<id>_<language>.json`. Hand-written scenario fixtures live in `tests/fixtures/`; real recordings in `tests/fixtures/recorded/` are only changed by re-recording (see its README).
 - Every endpoint that accepts `country` or `lang` uses `CountryDep` / `LocaleDep` from `app/core/deps.py`.
+- **Browser tests** (`apps/web/e2e`): use the `app` helper and its `t()` (text from `messages/*.json`, never hardcoded), so each test runs in both languages and sizes. Test data lives in `apps/api/tests/e2e_server.py`. Add a test for each new user flow.
 
 ## Commands
 
@@ -111,6 +114,7 @@ Web (`apps/web`):
 pnpm install
 pnpm dev                                       # http://localhost:3000
 pnpm lint ; pnpm typecheck ; pnpm format:check ; pnpm test ; pnpm build
+pnpm test:e2e                                  # browser tests (Chrome; own ports and fake data, ~1 min)
 pnpm gen:api                                   # regenerate API types from openapi.json
 ```
 

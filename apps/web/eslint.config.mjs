@@ -12,7 +12,13 @@ const config = [
     rules: { "logical/no-physical-classes": "error" },
   },
   {
-    ignores: [".next/**", "node_modules/**", "next-env.d.ts", "src/lib/api/schema.ts"],
+    ignores: [
+      ".next/**",
+      "node_modules/**",
+      ".playwright/**",
+      "next-env.d.ts",
+      "src/lib/api/schema.ts",
+    ],
   },
 ];
 

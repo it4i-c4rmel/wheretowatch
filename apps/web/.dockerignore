@@ -3,3 +3,6 @@ node_modules
 next-env.d.ts
 .env*
 npm-debug.log*
+.playwright
+e2e
+playwright.config.ts
