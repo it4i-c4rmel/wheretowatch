@@ -1,5 +1,8 @@
+import { globSync, readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
+import { CLIENT_NAMESPACES } from "@/i18n/client-messages";
 import { DEFAULT_LOCALE, directionOf, LOCALE_CODES, LOCALES } from "@/i18n/locales";
 import { routing } from "@/i18n/routing";
 
@@ -23,6 +26,17 @@ function flatten(obj: unknown, prefix = ""): Record<string, string> {
 function tokens(message: string): string[] {
   return [...message.matchAll(/\{\s*(\w+)|<(\w+)>/g)].map((m) => m[1] ?? `<${m[2]}>`).sort();
 }
+
+describe("messages sent to the browser", () => {
+  it("include every namespace a client component uses", () => {
+    const used = globSync("src/**/*.tsx")
+      .map((file) => readFileSync(file, "utf8"))
+      .filter((code) => code.startsWith('"use client"'))
+      .flatMap((code) => [...code.matchAll(/useTranslations\("(\w+)/g)].map((m) => m[1]));
+    expect(used).toContain("Search");
+    expect(CLIENT_NAMESPACES).toEqual(expect.arrayContaining(used));
+  });
+});
 
 describe("locale registry", () => {
   it("has English (LTR) and Hebrew (RTL)", () => {

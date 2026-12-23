@@ -144,6 +144,7 @@ function ProviderCard({ offer, onOpen }: { offer: Offer; onOpen?: () => void }) 
           alt=""
           width={48}
           height={48}
+          unoptimized
           className="size-12 shrink-0 rounded-xl"
         />
       ) : (

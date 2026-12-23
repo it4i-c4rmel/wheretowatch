@@ -135,8 +135,10 @@ export default async function TitlePage({ params, searchParams }: Props) {
             src={title.backdrop_url}
             alt=""
             fill
-            priority
-            sizes="100vw"
+            preload
+            fetchPriority="high"
+            // Dimmed and faded, so on phones a smaller file looks the same and shows sooner.
+            sizes="(max-width: 640px) 60vw, 100vw"
             className="object-cover opacity-35"
           />
         </div>
@@ -156,7 +158,9 @@ export default async function TitlePage({ params, searchParams }: Props) {
                   alt={t("poster", { title: title.title })}
                   width={500}
                   height={750}
-                  priority
+                  sizes="(min-width: 640px) 13rem, 8rem"
+                  preload
+                  fetchPriority={title.backdrop_url ? "auto" : "high"}
                   className="aspect-[2/3] w-full rounded-2xl object-cover shadow-2xl shadow-black/60"
                 />
               </ViewTransition>

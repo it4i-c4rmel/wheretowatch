@@ -3,12 +3,13 @@ import { Fraunces, Frank_Ruhl_Libre, Heebo, Inter } from "next/font/google";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
-import { getTranslations, setRequestLocale } from "next-intl/server";
+import { getMessages, getTranslations, setRequestLocale } from "next-intl/server";
 import type { ReactNode } from "react";
 
 import { MyServicesProvider } from "@/components/MyServicesProvider";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { clientMessages } from "@/i18n/client-messages";
 import { directionOf, LOCALE_CODES } from "@/i18n/locales";
 import { routing } from "@/i18n/routing";
 import { shareMetadata, SITE_NAME, THEME_COLOR } from "@/lib/share";
@@ -94,7 +95,7 @@ export default async function LocaleLayout({ children, params }: Props) {
     <html lang={locale} dir={directionOf(locale)} className={fontVariables}>
       <body className="flex min-h-dvh flex-col">
         <div aria-hidden="true" className="ambient" />
-        <NextIntlClientProvider>
+        <NextIntlClientProvider messages={clientMessages(await getMessages())}>
           <MyServicesProvider initial={myServices}>
             <SiteHeader />
             {children}

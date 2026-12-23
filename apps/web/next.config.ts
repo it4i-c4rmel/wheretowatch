@@ -9,10 +9,12 @@ const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
   images: {
-    // TMDB already serves each image at the size we ask for (w92, w500...), from its CDN.
-    // Re-optimizing would only add server work, so images load straight from TMDB.
-    unoptimized: true,
-    remotePatterns: [{ protocol: "https", hostname: "image.tmdb.org", pathname: "/t/p/**" }],
+    // TMDB's CDN already serves each image in several sizes. Re-optimizing would only add
+    // server work, so the loader picks one of those sizes and images load straight from it.
+    loader: "custom",
+    loaderFile: "./src/lib/image-loader.ts",
+    imageSizes: [185, 342, 500],
+    deviceSizes: [780, 1280],
   },
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${apiUrl}/:path*` }];
