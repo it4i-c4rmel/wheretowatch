@@ -103,7 +103,7 @@ export function CountryPicker({ options, value, detected, onChange, pending = fa
               onChange={(e) => setFilter(e.target.value)}
               aria-label={t("filter")}
               placeholder={t("filter")}
-              className="border-line placeholder:text-fg-subtle min-h-11 rounded-xl border bg-transparent px-3 outline-none"
+              className="border-line placeholder:text-fg-subtle min-h-11 rounded-xl border bg-transparent px-3"
             />
           )}
 
@@ -117,7 +117,7 @@ export function CountryPicker({ options, value, detected, onChange, pending = fa
                     onClick={() => choose(o.code)}
                     aria-current={selected ? "true" : undefined}
                     autoFocus={selected}
-                    className={`flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-start transition hover:bg-white/5 ${
+                    className={`flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-start -outline-offset-2 transition hover:bg-white/5 ${
                       selected ? "bg-white/[0.07]" : ""
                     }`}
                   >

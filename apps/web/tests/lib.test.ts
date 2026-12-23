@@ -4,6 +4,7 @@ import { errorCode } from "@/lib/api/client";
 import { clientIp, forwardedHeaders } from "@/lib/client-ip";
 import { normalizeCountry, pickCountry } from "@/lib/country";
 import { highlight } from "@/lib/highlight";
+import tmdbImageLoader from "@/lib/image-loader";
 import { ambientColors, nonEmptyKinds, parseTitleParams, splitRuntime } from "@/lib/title";
 
 describe("clientIp", () => {
@@ -119,6 +120,29 @@ describe("title helpers", () => {
       "#c0804033",
       "#2a4d8f33",
     ]);
+  });
+
+  it("fades bright colors more, so text on them stays readable", () => {
+    const alpha = (hex: string) => parseInt(ambientColors([hex])[0]!.slice(7), 16) / 255;
+    expect(alpha("#2a4d8f")).toBeCloseTo(0.22, 2);
+    expect(alpha("#fae15a")).toBeLessThan(0.16);
+    expect(alpha("#fae15a")).toBeGreaterThan(0.05);
+  });
+});
+
+describe("tmdbImageLoader", () => {
+  const url = (size: string) => `https://image.tmdb.org/t/p/${size}/a.jpg`;
+
+  it("asks TMDB for the size the screen needs", () => {
+    expect(tmdbImageLoader({ src: url("w1280"), width: 780 })).toBe(url("w780"));
+    expect(tmdbImageLoader({ src: url("w1280"), width: 500 })).toBe(url("w780"));
+    expect(tmdbImageLoader({ src: url("w500"), width: 342 })).toBe(url("w342"));
+  });
+
+  it("never asks for more than the API chose, and leaves other images alone", () => {
+    expect(tmdbImageLoader({ src: url("w500"), width: 1280 })).toBe(url("w500"));
+    expect(tmdbImageLoader({ src: url("w92"), width: 185 })).toBe(url("w92"));
+    expect(tmdbImageLoader({ src: "/icons/a.png", width: 780 })).toBe("/icons/a.png");
   });
 });
 

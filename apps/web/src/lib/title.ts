@@ -33,24 +33,37 @@ export function splitRuntime(totalMinutes: number): { hours: number; minutes: nu
   return { hours: Math.floor(totalMinutes / 60), minutes: totalMinutes % 60 };
 }
 
+type Rgb = [number, number, number];
+const INK: Rgb = [11, 11, 15]; // --color-ink
+/** The brightest a colored page may get with our faintest text (--color-fg-subtle) on it. */
+const MAX_GLOW = 0.02;
+
+function luminance(rgb: Rgb): number {
+  const [r, g, b] = rgb.map((c) => {
+    const s = c / 255;
+    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  }) as Rgb;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
 /**
  * Poster colors for the ambient background. Skips near-black and near-white colors
- * (letterbox borders, white title cards) and adds transparency.
+ * (letterbox borders, white title cards) and adds transparency: more for bright colors,
+ * so text on the page keeps its contrast.
  */
-export function ambientColors(palette: readonly string[], alpha = 0.22): string[] {
-  const alphaHex = Math.round(alpha * 255)
-    .toString(16)
-    .padStart(2, "0");
-  return palette
-    .filter((hex) => /^#[0-9a-f]{6}$/i.test(hex))
-    .filter((hex) => {
-      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [
-        number,
-        number,
-        number,
-      ];
-      const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-      return luminance > 0.06 && luminance < 0.9;
-    })
-    .map((hex) => `${hex}${alphaHex}`);
+export function ambientColors(palette: readonly string[], maxAlpha = 0.22): string[] {
+  return palette.flatMap((hex) => {
+    if (!/^#[0-9a-f]{6}$/i.test(hex)) return [];
+    const color = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Rgb;
+    const [r, g, b] = color;
+    const brightness = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+    if (brightness <= 0.06 || brightness >= 0.9) return [];
+    let alpha = maxAlpha;
+    const onPage = () => color.map((c, i) => c * alpha + INK[i]! * (1 - alpha)) as Rgb;
+    while (luminance(onPage()) > MAX_GLOW) alpha -= 0.01;
+    const alphaHex = Math.round(alpha * 255)
+      .toString(16)
+      .padStart(2, "0");
+    return [`${hex}${alphaHex}`];
+  });
 }

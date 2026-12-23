@@ -115,7 +115,7 @@ export function MyServicesPicker({ country }: { country: string }) {
               onChange={(e) => setFilter(e.target.value)}
               aria-label={t("filter")}
               placeholder={t("filter")}
-              className="border-line placeholder:text-fg-subtle min-h-11 rounded-xl border bg-transparent px-3 outline-none"
+              className="border-line placeholder:text-fg-subtle min-h-11 rounded-xl border bg-transparent px-3"
             />
           )}
 
@@ -164,6 +164,7 @@ export function MyServicesPicker({ country }: { country: string }) {
                           alt=""
                           width={32}
                           height={32}
+                          unoptimized
                           className="size-8 shrink-0 rounded-lg"
                         />
                       ) : (

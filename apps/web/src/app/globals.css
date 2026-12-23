@@ -9,15 +9,16 @@
   --color-ink: #0b0b0f;
   --color-ink-raised: #15151c;
   --color-fg: #f2efe9;
-  --color-fg-muted: #a7a3b0;
-  --color-fg-subtle: #8a8695;
+  --color-fg-muted: #b0acb9;
+  --color-fg-subtle: #9490a0;
   --color-line: rgb(255 255 255 / 0.1);
-  --color-glass: rgb(255 255 255 / 0.05);
+  /* Looks like a light tint on the dark page, but keeps text readable over a bright picture. */
+  --color-glass: rgb(25 25 30 / 0.85);
   --color-accent: #e9c46a;
 
   --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
 
-  /* Ambient colors. Phase 6 sets these from the poster palette on title pages. */
+  /* Ambient colors. Title pages set them from the poster (ambientColors in lib/title.ts). */
   --ambient-1: rgb(233 196 106 / 0.1);
   --ambient-2: rgb(94 92 230 / 0.12);
 }
@@ -218,7 +219,7 @@ html:has(dialog[open]) {
   overflow: hidden;
 }
 
-/* Title page backdrop: fades into the page toward the bottom. */
+/* Title page backdrop: fades out early enough that a white picture leaves the text readable. */
 .backdrop-fade {
-  mask-image: linear-gradient(to bottom, black 30%, transparent);
+  mask-image: linear-gradient(to bottom, black, rgb(0 0 0 / 0.4) 40%, transparent 90%);
 }

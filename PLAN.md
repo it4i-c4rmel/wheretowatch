@@ -182,7 +182,7 @@ Anonymous and append-only. Privacy choices are the owner's (2026-12-16): **cooki
 
 ### Visual direction: "Midnight Cinema, editorial"
 - Near-black base, oversized serif headline ("Where to watch *anything*." / Hebrew equivalent), glass surfaces (`.glass`: translucent fill, 1 px line, backdrop blur, solid fallback).
-- Ambient light from a 3-colour poster palette (API) behind the title hero. Motion ✅ (`globals.css`): staggered offer cards, sliding sheets, press states, and a shared poster transition from the trending row (`posterTransition` in `src/lib/title.ts`), all off with `prefers-reduced-motion`. **Planned (Phase 6):** contrast guard.
+- Ambient light from a 3-colour poster palette (API) behind the title hero. Motion ✅ (`globals.css`): staggered offer cards, sliding sheets, press states, and a shared poster transition from the trending row (`posterTransition` in `src/lib/title.ts`), all off with `prefers-reduced-motion`. Contrast guard ✅: glass, backdrop fade and `ambientColors` keep text at WCAG AA even over a white picture (`expectReadable` in the browser tests).
 
 ### User flow (built)
 1. **Home:** headline, search box, the country pill (SVG flag, auto-detected) and the **My services** button; below them a "Trending in {country}" poster row (scrolls sideways; hidden until there's enough traffic).
@@ -198,7 +198,7 @@ Anonymous and append-only. Privacy choices are the owner's (2026-12-16): **cooki
 `SearchCombobox`, `CountryPicker` (native `<dialog>`: bottom sheet on phones, panel on desktop; filter box above 6 countries), `MyServicesPicker` (top 24 + the visitor's own, filter, "Show all"), `OfferTabs` (WAI-ARIA tabs, arrow keys follow reading direction), `Flag` (server-only SVG), `LocaleSwitch`, `ErrorState`.
 
 ### Mobile-first details
-Touch targets ≥ 44 px, safe-area insets, `inputmode="search"`. Installable: a manifest per language (`[locale]/manifest.webmanifest`), no service worker. **Planned (Phase 6):** Lighthouse ≥ 90 mobile.
+Touch targets ≥ 44 px, safe-area insets, `inputmode="search"`. Installable: a manifest per language (`[locale]/manifest.webmanifest`), no service worker. Lighthouse mobile ≥ 90 ✅ (home 100, title 90–93); pictures come from TMDB's CDN in the size the screen needs (`src/lib/image-loader.ts`).
 
 ---
 
@@ -215,7 +215,7 @@ Touch targets ≥ 44 px, safe-area insets, `inputmode="search"`. Installable: a 
 | **4c. Nightly sync** ✅ | `catalog-sync` service, catch-up, `status` health check | Catalogs refresh without manual runs |
 | **4d. More Israeli sources** ✅ | Cinematheque VOD ✅; matcher overrides + review CLI ✅; Cellcom tv+ showcase ✅ (yes/Sting+ block our client); Disney+ estimate kept as is | More Israeli titles, fewer wrong matches |
 | **5. Analytics** ✅ | Event tables, batched writer, beacon events, rollups, `/v1/stats/trending` | Events land; trending returns expected titles |
-| **6. Polish** | Playwright E2E ✅; OG images ✅; installable app ✅; motion ✅; a11y audit, Lighthouse ≥ 90 | Design QA on iOS Safari, Android Chrome, desktop |
+| **6. Polish** | Playwright E2E ✅; OG images ✅; installable app ✅; motion ✅; a11y audit ✅; Lighthouse ≥ 90 ✅; Safari run | Design QA on iOS Safari, Android Chrome, desktop |
 | **7. Launch** | Deploy (incl. catalog-sync), Sentry, uptime, consent banner, TMDB commercial-license / JustWatch compliance review, production XFF trust | Public URL live |
 
 ---

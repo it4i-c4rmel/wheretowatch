@@ -55,7 +55,7 @@ afterEach(cleanup);
 describe("TrendingRow", () => {
   it("shows the server's titles linking to their pages in the country", () => {
     wrap(<TrendingRow initial={IL} country="IL" countryName="Israel" />);
-    expect(screen.getByRole("heading", { name: "Trending in Israel" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Trending now: Israel" })).toBeTruthy();
     const links = screen.getAllByRole("link");
     expect(links.map((a) => a.getAttribute("href"))).toEqual([
       "/title/movie/27205?country=IL",
@@ -97,7 +97,7 @@ describe("TrendingRow", () => {
     );
     // Israel's titles never show under the US heading while the US loads.
     expect(screen.queryByText("Inception")).toBeNull();
-    await screen.findByRole("heading", { name: "Trending in United States" });
+    await screen.findByRole("heading", { name: "Trending now: United States" });
     expect(fetchMock.mock.calls[0]?.slice(0, 2)).toEqual(["US", "en"]);
     await waitFor(() =>
       expect(screen.getAllByRole("link")[0]?.getAttribute("href")).toBe(

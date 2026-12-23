@@ -19,7 +19,7 @@ type Props = {
 };
 
 /**
- * "Trending in Israel": titles visitors in the chosen country looked at lately (anonymous
+ * "Trending now: Israel": titles visitors in the chosen country looked at lately (anonymous
  * totals from the API). Follows the home page's country pill; hidden when there are too
  * few titles to be meaningful.
  */
@@ -47,12 +47,18 @@ export function TrendingRow({ initial, country, countryName }: Props) {
         {t("trending", { country: countryName })}
       </h2>
       <p className="text-fg-subtle mt-1 text-sm">{t("trendingNote")}</p>
-      <ol className="-mx-5 mt-5 flex snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 pb-2 sm:-mx-8 sm:scroll-px-8 sm:px-8">
+      <ol className="-mx-5 mt-3 flex snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 py-2 sm:-mx-8 sm:scroll-px-8 sm:px-8">
         {data.items.map((item) => (
           <li key={`${item.media_type}-${item.id}`} className="w-32 shrink-0 snap-start sm:w-36">
             <Link
               href={{ pathname: `/title/${item.media_type}/${item.id}`, query: { country } }}
               className="group block rounded-2xl outline-offset-4"
+              onFocus={(e) => {
+                // Browsers don't scroll to a poster that's already partly on screen.
+                if (e.currentTarget.matches(":focus-visible")) {
+                  e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
+                }
+              }}
             >
               {item.poster_url ? (
                 <ViewTransition {...posterTransition(item.media_type, item.id)}>

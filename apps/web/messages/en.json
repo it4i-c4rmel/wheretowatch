@@ -11,7 +11,7 @@
     "eyebrow": "Your streaming guide",
     "headline": "Where to watch <em>anything</em>.",
     "subtitle": "Search any movie or TV show to see where it's streaming, for rent or to buy in your country.",
-    "trending": "Trending in {country}",
+    "trending": "Trending now: {country}",
     "trendingNote": "What visitors here looked at in the last few days",
     "trendingPoster": "Poster for {title}"
   },
@@ -43,7 +43,7 @@
   "Title": {
     "metaTitle": "{title} — where to watch",
     "metaTitleYear": "{title} ({year}) — where to watch",
-    "metaDescription": "See where to stream, rent or buy {title} in {country}.",
+    "metaDescription": "See where to stream, rent or buy {title}. Country: {country}.",
     "originalTitle": "Original title",
     "runtimeHours": "{hours} h {minutes} min",
     "runtimeMinutes": "{minutes} min",
@@ -64,7 +64,7 @@
     "estimated": "Likely available",
     "estimatedNote": "“Likely” means we estimate it: Disney+ doesn’t publish its Israeli catalog, so we infer it from Disney’s own titles that are on Disney+ across Europe. Check the app to be sure.",
     "opensNewTab": "(opens in a new tab)",
-    "noneTitle": "Not found on the services we check in {country}",
+    "noneTitle": "{country}: not found on the services we check",
     "noneBody": "We didn't find it streaming, for rent or to buy there.",
     "elsewhere": "Available in",
     "nowhere": "We didn't find it on the services we check in any of our countries.",

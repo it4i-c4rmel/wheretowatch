@@ -160,7 +160,7 @@ export function SearchCombobox({ country, compact = false }: Props) {
   return (
     <form role="search" onSubmit={onSubmit} className="relative w-full">
       <div
-        className={`glass flex items-center gap-3 rounded-2xl ps-4 ${compact ? "p-1.5" : "p-2"}`}
+        className={`glass has-[input:focus-visible]:outline-accent flex items-center gap-3 rounded-2xl ps-4 has-[input:focus-visible]:outline-2 ${compact ? "p-1.5" : "p-2"}`}
       >
         {navigating || status === "loading" ? (
           <SpinnerIcon className="text-fg-subtle size-5 shrink-0" />
@@ -327,6 +327,7 @@ function Poster({ item, label }: { item: SearchItem; label: string }) {
       alt=""
       width={40}
       height={60}
+      unoptimized
       className="bg-ink h-[60px] w-10 shrink-0 rounded-md object-cover"
     />
   );

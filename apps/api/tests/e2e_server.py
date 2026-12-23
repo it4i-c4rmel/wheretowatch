@@ -78,7 +78,10 @@ TRENDING = (("movie", 101), ("movie", 102), ("tv", 103))
 
 def fake_tmdb(request: httpx2.Request) -> httpx2.Response:
     if request.url.host == "image.tmdb.org":
-        return httpx2.Response(200, content=make_image([(150, 60, 40), (40, 70, 150)]))
+        # Inception's poster is bright, the hard case for text over its colors.
+        bright = request.url.path.endswith("/101.jpg")
+        colors = [(250, 225, 90), (205, 240, 235)] if bright else [(150, 60, 40), (40, 70, 150)]
+        return httpx2.Response(200, content=make_image(colors))
     parts = request.url.path.removeprefix("/3/").split("/")
     params = request.url.params
     hebrew = params.get("language") == "he-IL"
@@ -128,11 +131,12 @@ def _summary(t: Title, hebrew: bool) -> dict[str, Any]:
 
 def _details(t: Title, hebrew: bool) -> dict[str, Any]:
     return _summary(t, hebrew) | {
-        "overview": "תקציר לבדיקה." if hebrew else "A synopsis for testing.",
+        "tagline": "משפט קצר לבדיקה." if hebrew else "A tagline for testing.",
+        "overview": " ".join(["תקציר לבדיקה." if hebrew else "A synopsis for testing."] * 12),
         "genres": [{"id": 18, "name": "דרמה" if hebrew else "Drama"}],
         "runtime": 148,
         "number_of_seasons": 3,
-        "backdrop_path": None,
+        "backdrop_path": "/backdrop.jpg" if t.id == 101 else None,
     }
 
 
