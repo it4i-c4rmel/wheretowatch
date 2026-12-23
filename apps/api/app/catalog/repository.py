@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import CatalogItem, CatalogSource, SyncRun
@@ -205,12 +205,18 @@ async def sources_for_country(session: AsyncSession, country: str) -> list[Catal
 async def offers_for_title(
     session: AsyncSession, media_type: str, tmdb_id: int, country: str
 ) -> list[tuple[CatalogItem, CatalogSource]]:
+    return await offers_for_titles(session, [(media_type, tmdb_id)], country)
+
+
+async def offers_for_titles(
+    session: AsyncSession, titles: list[tuple[str, int]], country: str
+) -> list[tuple[CatalogItem, CatalogSource]]:
+    """Shown catalog rows for several (media type, TMDB id) pairs, in one query."""
     rows = await session.execute(
         select(CatalogItem, CatalogSource)
         .join(CatalogSource, CatalogSource.key == CatalogItem.source_key)
         .where(
-            CatalogItem.media_type == media_type,
-            CatalogItem.tmdb_id == tmdb_id,
+            tuple_(CatalogItem.media_type, CatalogItem.tmdb_id).in_(titles),
             CatalogItem.active.is_(True),
             CatalogItem.match_status.in_(["matched", "manual"]),
             CatalogSource.country == country,

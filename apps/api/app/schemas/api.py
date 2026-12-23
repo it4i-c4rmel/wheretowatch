@@ -118,6 +118,29 @@ class TitleResponse(BaseModel):
     attribution: str = ATTRIBUTION
 
 
+class TitleServiceOut(BaseModel):
+    key: str = Field(description="Same key as `Offer.key`")
+    name: str
+    offer_type: Literal["stream", "free", "rent", "buy"] = Field(
+        description="The cheapest way to watch it there: stream, then free, rent, buy"
+    )
+    estimated: bool = False
+
+
+class TitleServices(BaseModel):
+    media_type: MediaTypeOut
+    id: int
+    services: list[TitleServiceOut]
+
+
+class AvailabilityBatchResponse(BaseModel):
+    country: str
+    titles: list[TitleServices] = Field(
+        description="In the order asked; a title we couldn't look up right now is left out"
+    )
+    attribution: str = ATTRIBUTION
+
+
 # --- countries & geo ---------------------------------------------------------
 
 

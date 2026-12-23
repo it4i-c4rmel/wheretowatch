@@ -25,7 +25,11 @@
     "results": "{count, plural, one {תוצאה אחת} other {# תוצאות}}. אפשר לבחור עם החצים למעלה ולמטה.",
     "noResults": "לא מצאנו סרטים או סדרות עבור ״{query}״.",
     "error": "החיפוש לא זמין כרגע. נסו שוב בעוד רגע.",
-    "noPoster": "אין פוסטר"
+    "noPoster": "אין פוסטר",
+    "mineOn": "אצלך: {names}",
+    "mineLikely": "כנראה אצלך: {names}",
+    "mineRent": "להשכרה: {names}",
+    "mineBuy": "לקנייה: {names}"
   },
   "Country": {
     "label": "מציגים זמינות ב",

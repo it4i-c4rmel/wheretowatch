@@ -25,7 +25,11 @@
     "results": "{count, plural, one {# result} other {# results}}. Use the up and down arrows to choose.",
     "noResults": "No movies or shows match “{query}”.",
     "error": "Search isn't available right now. Please try again in a moment.",
-    "noPoster": "No poster"
+    "noPoster": "No poster",
+    "mineOn": "On {names}",
+    "mineLikely": "Likely on {names}",
+    "mineRent": "Rent on {names}",
+    "mineBuy": "Buy on {names}"
   },
   "Country": {
     "label": "Showing availability in",

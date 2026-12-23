@@ -11,6 +11,7 @@ from app.clients.tmdb import MediaType, TmdbClient
 from app.core.cache import TTL_TITLE, TTL_WATCH_PROVIDERS, Cache
 from app.core.countries import CountryRegistry
 from app.core.i18n import FALLBACK_TMDB_LANGUAGE, LOCALES
+from app.db.models import CatalogItem, CatalogSource
 from app.schemas.api import Availability, Offer, OfferGroups, Price, TitleResponse
 from app.services.common import parse_year
 from app.services.coverage import coverage_for
@@ -48,11 +49,7 @@ async def get_title(
 
     details, providers, catalog_offers = await asyncio.gather(
         title_details(tmdb, cache, media_type, tmdb_id, language),
-        cache.get_or_set(
-            f"wp:{media_type}:{tmdb_id}",
-            TTL_WATCH_PROVIDERS,
-            lambda: tmdb.watch_providers(media_type, tmdb_id),
-        ),
+        watch_providers(tmdb, cache, media_type, tmdb_id),
         _catalog_offers(sessions, media_type, tmdb_id, country, ui_locale),
     )
 
@@ -89,6 +86,17 @@ async def title_details(
     )
 
 
+async def watch_providers(
+    tmdb: TmdbClient, cache: Cache, media_type: MediaType, tmdb_id: int
+) -> dict[str, Any]:
+    """TMDB's availability for a title, in every country."""
+    return await cache.get_or_set(
+        f"wp:{media_type}:{tmdb_id}",
+        TTL_WATCH_PROVIDERS,
+        lambda: tmdb.watch_providers(media_type, tmdb_id),
+    )
+
+
 async def _catalog_offers(
     sessions: async_sessionmaker | None,
     media_type: MediaType,
@@ -108,9 +116,18 @@ async def _catalog_offers(
         logger.warning("catalog database unavailable; serving TMDB offers only", exc_info=True)
         return CatalogOffers()
 
+    result.here = catalog_offer_groups(rows, ui_locale)
+    return result
+
+
+def catalog_offer_groups(
+    rows: list[tuple[CatalogItem, CatalogSource]], ui_locale: str
+) -> dict[str, list[Offer]]:
+    """One title's catalog rows as offers, by group."""
+    groups: dict[str, list[Offer]] = {}
     for item, source in rows:
         group = "free" if item.offer_type == "free" else item.offer_type
-        offers = result.here.setdefault(group, [])
+        offers = groups.setdefault(group, [])
         if any(o.key == f"catalog:{source.key}" for o in offers):
             continue  # a service listing one title twice (e.g. two seasons) shows once
         offers.append(
@@ -130,7 +147,7 @@ async def _catalog_offers(
                 estimated=source.estimated,
             )
         )
-    return result
+    return groups
 
 
 def group_offers(

@@ -83,6 +83,7 @@ Browser ──> Next.js (SSR, i18n, locale routing in proxy.ts)
 - `GET /health`: liveness.
 - `GET /v1/search?q=&lang=&page=`: autocomplete items (id, media_type, title, original_title, year, poster). Hebrew queries search TMDB in he-IL.
 - `GET /v1/titles/{media_type}/{id}?lang=&country=`: details, `palette`, `availability` (`country`, `has_offers`, `offers {stream, rent, buy, free}`, `available_in`), `attribution`.
+- `GET /v1/availability?titles=movie:1,tv:2&country=&lang=`: which services have each of up to 8 titles (key, name, cheapest offer type, estimated), for marking search results. Never told which services the visitor has.
 - `GET /v1/countries?lang=`: enabled countries with names, plus `default`.
 - `GET /v1/geo?lang=`: detected country and the country to preselect.
 - `GET /v1/services?country=&lang=`: services a visitor can mark as theirs: our catalog's for that country first, then TMDB's in its per-country display order (a catalog estimate TMDB also lists appears once).
@@ -113,7 +114,7 @@ apps/api/
   app/config/countries.yaml
   app/core/               config, countries, i18n, cache, deps, errors, rate_limit
   app/clients/            tmdb.py (only TMDB caller), polite_http.py (catalog syncs)
-  app/services/           search, titles (TMDB + catalog merge), countries (+ geo), providers (/v1/services), events, stats, palette
+  app/services/           search, titles (TMDB + catalog merge), availability (batch, for search results), countries (+ geo), providers (/v1/services), events, stats, palette
   app/catalog/            base, runner, matcher, review (manual decisions), repository, scheduler, __main__ (CLI), sources/{freetv,lev,cinematheque,cellcom,disney_plus}
   app/analytics/          privacy (daily visitor hash, opt-outs, query filter), writer (batched inserts), rollup (nightly)
   app/db/                 models (catalog_sources, catalog_items, sync_runs; analytics events), session
@@ -184,7 +185,7 @@ Anonymous and append-only. Privacy choices are the owner's (2026-12-16): **cooki
 
 ### User flow (built)
 1. **Home:** headline, search box, the country pill (SVG flag, auto-detected) and the **My services** button; below them a "Trending in {country}" poster row (scrolls sideways; hidden until there's enough traffic).
-2. **Typing:** dropdown with up to 8 suggestions (poster, highlighted match, year, Movie/TV badge, original title); full keyboard support.
+2. **Typing:** dropdown with up to 8 suggestions (poster, highlighted match, year, Movie/TV badge, original title); full keyboard support. Titles on one of the visitor's services say so ("On Netflix", "Rent on Lev VOD"); others say nothing.
 3. **Select:** `/[locale]/title/{movie|tv}/{id}?country=IL`, SSR, shareable, with metadata.
 4. **Title page:** backdrop + poster hero, facts, tagline, overview; "Where to watch" with country and My services pickers; tabs **Stream · Rent · Buy · Free** (empty ones hidden). Provider cards show logo (or a two-letter badge), name, price ("From ₪19.90"), "Partial catalog" / dashed "Likely available" labels, and link only to the service's own page. Attribution names JustWatch/TMDB and the Israeli catalogs.
 5. **My services:** the visitor ticks the services they have (saved in the `WTW_SERVICES` cookie on the device, never sent to the API). Title pages then open on the first tab with one of theirs, list theirs first with a "Yours" badge, and show "On your services: …" / "Not on your services here."; each card has an add/remove toggle. Order is fixed at page load so cards don't jump.

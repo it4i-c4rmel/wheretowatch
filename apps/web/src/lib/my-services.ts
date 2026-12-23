@@ -57,3 +57,29 @@ export function preferredKind<K extends string>(
 ): K | undefined {
   return kinds.find((kind) => offers[kind]?.some((o) => mine.includes(o.key))) ?? kinds[0];
 }
+
+type ServiceHit = {
+  key: string;
+  name: string;
+  offer_type: "stream" | "free" | "rent" | "buy";
+  estimated: boolean;
+};
+export type WatchOnMine = { how: "on" | "likely" | "rent" | "buy"; names: string[] };
+
+/**
+ * The best way to watch a title on the visitor's own services, or null. Included or free
+ * beats an estimate ("likely"), which beats paying to rent, then to buy.
+ */
+export function watchOnMine(
+  services: readonly ServiceHit[] | undefined,
+  mine: readonly string[],
+): WatchOnMine | null {
+  const hits = { on: [], likely: [], rent: [], buy: [] } as Record<WatchOnMine["how"], string[]>;
+  for (const s of services ?? []) {
+    if (!mine.includes(s.key)) continue;
+    const paid = s.offer_type === "rent" || s.offer_type === "buy" ? s.offer_type : null;
+    hits[s.estimated ? "likely" : (paid ?? "on")].push(s.name);
+  }
+  const how = (["on", "likely", "rent", "buy"] as const).find((h) => hits[h].length > 0);
+  return how ? { how, names: hits[how] } : null;
+}

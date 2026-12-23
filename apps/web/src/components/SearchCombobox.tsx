@@ -9,8 +9,11 @@ import { track } from "@/lib/analytics";
 import { ApiRequestError, type SearchItem } from "@/lib/api/client";
 import { MIN_QUERY_LENGTH, searchTitles } from "@/lib/api/search";
 import { highlight } from "@/lib/highlight";
+import { watchOnMine, type WatchOnMine } from "@/lib/my-services";
+import { useTitleServices } from "@/lib/use-title-services";
 
-import { ArrowIcon, FilmIcon, SearchIcon, SpinnerIcon } from "./icons";
+import { ArrowIcon, CheckIcon, FilmIcon, SearchIcon, SpinnerIcon } from "./icons";
+import { useMyServices } from "./MyServicesProvider";
 
 const DEBOUNCE_MS = 250;
 
@@ -27,7 +30,7 @@ type Props = {
 
 /**
  * Title search with suggestions (WAI-ARIA combobox + listbox). Enter or a click opens the
- * title page in the chosen country.
+ * title page in the chosen country. Titles on the visitor's own services say so.
  */
 export function SearchCombobox({ country, compact = false }: Props) {
   const t = useTranslations("Search");
@@ -59,6 +62,14 @@ export function SearchCombobox({ country, compact = false }: Props) {
   const shown = current?.results ?? (status === "loading" ? (fetched?.results ?? []) : []);
   const active = activeState.key === key ? activeState.index : -1;
   const expanded = open && !tooShort;
+
+  const { mine } = useMyServices();
+  const servicesFor = useTitleServices(
+    current?.results ?? [],
+    country,
+    locale,
+    expanded && mine.length > 0,
+  );
 
   useEffect(() => {
     if (tooShort || sessionCache.has(key)) return;
@@ -240,7 +251,8 @@ export function SearchCombobox({ country, compact = false }: Props) {
             }`}
           >
             <Poster item={item} label={t("noPoster")} />
-            <div className="min-w-0 flex-1">
+            {/* Room for the "your services" line, so rows don't move when it arrives. */}
+            <div className={`min-w-0 flex-1 ${mine.length ? "min-h-[4.375rem]" : ""}`}>
               <p className="truncate font-medium">
                 <bdi>
                   {highlight(item.title, trimmed).map((s, j) =>
@@ -263,11 +275,37 @@ export function SearchCombobox({ country, compact = false }: Props) {
                   <bdi className="truncate">{item.original_title}</bdi>
                 )}
               </p>
+              <OnYourServices watch={watchOnMine(servicesFor(item), mine)} />
             </div>
           </li>
         ))}
       </ul>
     </form>
+  );
+}
+
+const WATCH_LABEL = {
+  on: "mineOn",
+  likely: "mineLikely",
+  rent: "mineRent",
+  buy: "mineBuy",
+} as const;
+
+/** "On Netflix and FreeTV": shown only when we found it, since silence isn't a "no". */
+function OnYourServices({ watch }: { watch: WatchOnMine | null }) {
+  const t = useTranslations("Search");
+  const locale = useLocale();
+  if (!watch) return null;
+  const names = new Intl.ListFormat(locale, { type: "conjunction" }).format(watch.names);
+  return (
+    <p
+      className={`mt-0.5 flex items-center gap-1 text-sm ${
+        watch.how === "on" ? "text-accent" : "text-fg-muted"
+      }`}
+    >
+      {watch.how === "on" && <CheckIcon className="size-4 shrink-0" />}
+      <span className="truncate">{t(WATCH_LABEL[watch.how], { names })}</span>
+    </p>
   );
 }
 

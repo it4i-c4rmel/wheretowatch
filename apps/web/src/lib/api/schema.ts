@@ -64,6 +64,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Availability
+         * @description Which services have each title in `country` (for marking search results).
+         */
+        get: operations["availability_v1_availability_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/countries": {
         parameters: {
             query?: never;
@@ -222,6 +242,21 @@ export interface components {
              */
             available_in?: string[];
             coverage?: components["schemas"]["Coverage"];
+        };
+        /** AvailabilityBatchResponse */
+        AvailabilityBatchResponse: {
+            /** Country */
+            country: string;
+            /**
+             * Titles
+             * @description In the order asked; a title we couldn't look up right now is left out
+             */
+            titles: components["schemas"]["TitleServices"][];
+            /**
+             * Attribution
+             * @default Streaming availability data provided by JustWatch via TMDB.
+             */
+            attribution: string;
         };
         /** CountriesResponse */
         CountriesResponse: {
@@ -669,6 +704,39 @@ export interface components {
              */
             attribution: string;
         };
+        /** TitleServiceOut */
+        TitleServiceOut: {
+            /**
+             * Key
+             * @description Same key as `Offer.key`
+             */
+            key: string;
+            /** Name */
+            name: string;
+            /**
+             * Offer Type
+             * @description The cheapest way to watch it there: stream, then free, rent, buy
+             * @enum {string}
+             */
+            offer_type: "stream" | "free" | "rent" | "buy";
+            /**
+             * Estimated
+             * @default false
+             */
+            estimated: boolean;
+        };
+        /** TitleServices */
+        TitleServices: {
+            /**
+             * Media Type
+             * @enum {string}
+             */
+            media_type: "movie" | "tv";
+            /** Id */
+            id: number;
+            /** Services */
+            services: components["schemas"]["TitleServiceOut"][];
+        };
         /** TitleViewEventIn */
         TitleViewEventIn: {
             /**
@@ -883,6 +951,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    availability_v1_availability_get: {
+        parameters: {
+            query: {
+                /** @description UI locale: en, he */
+                lang?: string;
+                /** @description ISO 3166-1 alpha-2 */
+                country: string;
+                /** @description Up to 8 titles, e.g. `movie:27205,tv:1399` */
+                titles: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailabilityBatchResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

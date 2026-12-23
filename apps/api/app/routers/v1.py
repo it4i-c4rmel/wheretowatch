@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Path, Query, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 
 from app.clients.tmdb import MediaType
 from app.core.deps import (
@@ -16,6 +16,7 @@ from app.core.deps import (
 )
 from app.core.errors import ApiError
 from app.schemas.api import (
+    AvailabilityBatchResponse,
     CountriesResponse,
     ErrorResponse,
     EventsRequest,
@@ -27,6 +28,7 @@ from app.schemas.api import (
     TitleResponse,
     TrendingResponse,
 )
+from app.services.availability import MAX_TITLES, TitleKey, titles_availability
 from app.services.countries import list_countries, resolve_geo
 from app.services.events import record_events
 from app.services.providers import list_services
@@ -78,6 +80,42 @@ async def title(
     return await get_title(
         tmdb, cache, registry, media_type, tmdb_id, lang, country, sessions=sessions
     )
+
+
+def _title_keys(
+    titles: Annotated[
+        str,
+        Query(
+            max_length=200,
+            pattern=r"^(movie|tv):[1-9]\d{0,8}(,(movie|tv):[1-9]\d{0,8})*$",
+            description=f"Up to {MAX_TITLES} titles, e.g. `movie:27205,tv:1399`",
+        ),
+    ],
+) -> list[TitleKey]:
+    keys: dict[TitleKey, None] = {}
+    for part in titles.split(","):
+        media_type, _, tmdb_id = part.partition(":")
+        keys[("movie" if media_type == "movie" else "tv", int(tmdb_id))] = None
+    if len(keys) > MAX_TITLES:
+        raise HTTPException(422, f"At most {MAX_TITLES} titles per request")
+    return list(keys)
+
+
+@router.get("/availability", response_model=AvailabilityBatchResponse, tags=["titles"])
+async def availability(
+    response: Response,
+    tmdb: TmdbDep,
+    cache: CacheDep,
+    sessions: SessionsDep,
+    lang: LocaleDep,
+    country: CountryDep,
+    titles: Annotated[list[TitleKey], Depends(_title_keys)],
+) -> AvailabilityBatchResponse:
+    """Which services have each title in `country` (for marking search results)."""
+    result = await titles_availability(tmdb, cache, sessions, titles, country, lang)
+    complete = len(result.titles) == len(titles)
+    response.headers["Cache-Control"] = "public, max-age=600" if complete else "no-store"
+    return result
 
 
 @router.get("/countries", response_model=CountriesResponse, tags=["countries"])
