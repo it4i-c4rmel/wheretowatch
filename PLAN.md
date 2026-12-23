@@ -35,13 +35,13 @@ WhereToWatch is a mobile-first web app. A user searches a movie or show, picks a
      |---|---|---|---|
      | FreeTV (`freetv`) | stream | Public JSON API of its web app | ✅ ~6,000 titles, ~1,500 matched (the rest are mostly clips/episodes) |
      | Lev VOD (`lev_vod`) | rent, with price | Ticketing system's JSON API | ✅ ~370 films, ~310 matched, ₪19.90 |
-     | Disney+ (`disney_plus`) | stream, **estimated** | Inferred from TMDB only: Disney-owned titles that TMDB lists on Disney+ in all of GB, DE, FR, ES, PL | ✅ ~850 titles; accuracy check pending (`docs/disney-plus-israel-checklist.md`) |
+     | Disney+ (`disney_plus`) | stream, **estimated** | Inferred from TMDB only: Disney-owned titles that TMDB lists on Disney+ in all of GB, DE, FR, ES, PL | ✅ ~850 titles; kept as is (owner, 2026-12-23); TMDB now lists Disney+ in Israel and confirms 758 of them |
      | Cinematheque VOD (`cinematheque_vod`) | rent, with price (free when priced ₪0) | Public `/vod/` page (HTML, standard-library parser) + the ticketing system's public price JSON per film | ✅ ~93 films, ~76 matched, mostly ₪19.90 |
      | Cellcom tv+ (`cellcom_tv`) | stream, **partial** | Public showcase page ("כל התוכן כל הזמן"): its content API names the rails, a public catalog API lists each rail's titles (Hebrew title, film/series, description; no year, price or title page, so no link) | ✅ ~735 titles, ~330 matched; documentaries rail tagged |
      | yes / Sting+ | — | `yes.co.il` and `stingtv.co.il` answer our client with 403, even for robots.txt (checked 2026-12-16) | Ask them, or skip |
      | HOT, Partner | — | Behind logins: manual curation, user reports or a partnership | Open question |
      | Kan, Reshet 13 | — | Block non-browser clients; we won't get around it | Ask them, or skip |
-   - Disney+ is estimated because its `robots.txt` disallows crawlers and no data provider covers it in Israel. Estimated sources set `SourceInfo.estimated`: their offers say "Likely available", have no link, and give way to TMDB's own data if TMDB ever lists the service there.
+   - Disney+ is estimated because its `robots.txt` disallows crawlers and, when it was built, no data provider covered it in Israel (TMDB does since 2026-12-23 or earlier). Estimated sources set `SourceInfo.estimated`: their offers say "Likely available", have no link, and give way to TMDB's own data if TMDB ever lists the service there.
    - The research on these endpoints builds on the open-source Eifo project (github.com/barakbl/eifo, MIT), credited in each source module.
 3. **The title API merges both** into one `Offer` list per group: `key` (`tmdb:<provider_id>` or `catalog:<source>`), `source` (`tmdb`/`catalog`), optional `provider_id`, `name`, `logo_url`, `url`, `price` (`amount_minor`, `currency`), `partial`, `estimated`. Catalog offers count for `has_offers` and `available_in`. Catalog reads fail open: if Postgres is down, TMDB data is still served.
 4. **Links go only to the service itself.** A card links when we know the title's page on that service (catalog sources provide it). We never link to TMDB's or JustWatch's pages (that sends users to a site doing the same job). TMDB-sourced cards have no link; estimated ones neither.
@@ -130,7 +130,7 @@ apps/web/
   src/lib/                country, my-services, client-ip, title, highlight;  api/{schema (generated), client, server, search}
   src/i18n/               locales, routing, request, navigation
   messages/{en,he}.json   all UI text
-docs/                     disney-plus-israel-checklist.md (manual accuracy check), next-session-prompt.md
+docs/                     disney-plus-israel-checklist.md (dropped, not in use), next-session-prompt.md
 ```
 
 ---
@@ -211,7 +211,7 @@ Touch targets ≥ 44 px, safe-area insets, `inputmode="search"`. **Planned (Phas
 | **4. Israeli catalog** ✅ | Catalog tables + Alembic, source plugins, sync runner, TMDB matcher, merged offers, platform-only links; FreeTV, Lev VOD, Disney+ estimate | Israeli services appear on title pages with links/prices |
 | **4b. My services** ✅ | `/v1/services`, picker, device cookie, title pages lead with the visitor's services | Tick once, every title page leads with them |
 | **4c. Nightly sync** ✅ | `catalog-sync` service, catch-up, `status` health check | Catalogs refresh without manual runs |
-| **4d. More Israeli sources** | Cinematheque VOD ✅; matcher overrides + review CLI ✅; Cellcom tv+ showcase ✅ (yes/Sting+ block our client); Disney+ estimate tuned from the checklist (waiting on the owner) | More Israeli titles, fewer wrong matches |
+| **4d. More Israeli sources** ✅ | Cinematheque VOD ✅; matcher overrides + review CLI ✅; Cellcom tv+ showcase ✅ (yes/Sting+ block our client); Disney+ estimate kept as is | More Israeli titles, fewer wrong matches |
 | **5. Analytics** ✅ | Event tables, batched writer, beacon events, rollups, `/v1/stats/trending` | Events land; trending returns expected titles |
 | **6. Polish** | Motion, transitions, PWA, OG images, a11y audit, Playwright E2E, Lighthouse ≥ 90 | Design QA on iOS Safari, Android Chrome, desktop |
 | **7. Launch** | Deploy (incl. catalog-sync), Sentry, uptime, consent banner, TMDB commercial-license / JustWatch compliance review, production XFF trust | Public URL live |
