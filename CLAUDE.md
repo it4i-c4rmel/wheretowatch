@@ -102,6 +102,7 @@ uv sync
 uv run uvicorn app.main:app --reload          # http://localhost:8000/docs
 uv run ruff check . ; uv run ruff format --check . ; uv run pytest
 uv run python scripts/record_fixtures.py     # re-record real TMDB responses (needs token)
+uv run python scripts/render_icons.py        # redraw the app icons and favicon (apps/web/public)
 uv run alembic upgrade head                   # apply DB migrations (Docker does this on start)
 uv run python -m app.catalog sync all         # sync Israeli catalogs + match to TMDB (also: match, schedule)
 uv run python -m app.catalog status           # last run per source; exit 1 if stale/failed

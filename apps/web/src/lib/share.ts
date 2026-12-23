@@ -5,6 +5,8 @@ import { LOCALE_CODES, LOCALES, type Locale } from "@/i18n/locales";
 import type { MediaType } from "./api/client";
 
 export const SITE_NAME = "WhereToWatch";
+/** The page background (`--color-ink`), for the browser bar and the installed app. */
+export const THEME_COLOR = "#0b0b0f";
 const CARD = { width: 1200, height: 630, type: "image/jpeg" };
 
 /** The API draws each title's preview card; crawlers fetch it through our /api rewrite. */

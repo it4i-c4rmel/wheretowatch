@@ -11,7 +11,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { directionOf, LOCALE_CODES } from "@/i18n/locales";
 import { routing } from "@/i18n/routing";
-import { shareMetadata } from "@/lib/share";
+import { shareMetadata, SITE_NAME, THEME_COLOR } from "@/lib/share";
 import { parseServices, SERVICES_COOKIE } from "@/lib/my-services";
 
 import "../globals.css";
@@ -54,6 +54,16 @@ export async function generateMetadata({ params }: Omit<Props, "children">): Pro
       canonical: `/${locale}`,
       languages: Object.fromEntries(LOCALE_CODES.map((code) => [code, `/${code}`])),
     },
+    manifest: `/${locale}/manifest.webmanifest`,
+    icons: {
+      icon: [
+        { url: "/favicon.ico", sizes: "16x16 32x32 48x48" },
+        { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      ],
+      apple: "/icons/apple-touch-icon.png",
+    },
+    // iPhones: open full screen from the home screen, under our name.
+    appleWebApp: { capable: true, title: SITE_NAME, statusBarStyle: "black" },
     // Drawn from the home page itself: `pnpm og:home` (scripts/render-home-cards.mjs).
     ...shareMetadata({
       locale,
@@ -67,7 +77,7 @@ export async function generateMetadata({ params }: Omit<Props, "children">): Pro
 }
 
 export const viewport: Viewport = {
-  themeColor: "#0b0b0f",
+  themeColor: THEME_COLOR,
   colorScheme: "dark",
   width: "device-width",
   initialScale: 1,

@@ -198,7 +198,7 @@ Anonymous and append-only. Privacy choices are the owner's (2026-12-16): **cooki
 `SearchCombobox`, `CountryPicker` (native `<dialog>`: bottom sheet on phones, panel on desktop; filter box above 6 countries), `MyServicesPicker` (top 24 + the visitor's own, filter, "Show all"), `OfferTabs` (WAI-ARIA tabs, arrow keys follow reading direction), `Flag` (server-only SVG), `LocaleSwitch`, `ErrorState`.
 
 ### Mobile-first details
-Touch targets ≥ 44 px, safe-area insets, `inputmode="search"`. **Planned (Phase 6):** PWA manifest, Lighthouse ≥ 90 mobile.
+Touch targets ≥ 44 px, safe-area insets, `inputmode="search"`. Installable: a manifest per language (`[locale]/manifest.webmanifest`), no service worker. **Planned (Phase 6):** Lighthouse ≥ 90 mobile.
 
 ---
 
@@ -215,7 +215,7 @@ Touch targets ≥ 44 px, safe-area insets, `inputmode="search"`. **Planned (Phas
 | **4c. Nightly sync** ✅ | `catalog-sync` service, catch-up, `status` health check | Catalogs refresh without manual runs |
 | **4d. More Israeli sources** ✅ | Cinematheque VOD ✅; matcher overrides + review CLI ✅; Cellcom tv+ showcase ✅ (yes/Sting+ block our client); Disney+ estimate kept as is | More Israeli titles, fewer wrong matches |
 | **5. Analytics** ✅ | Event tables, batched writer, beacon events, rollups, `/v1/stats/trending` | Events land; trending returns expected titles |
-| **6. Polish** | Playwright E2E ✅; OG images ✅; motion, transitions, PWA, a11y audit, Lighthouse ≥ 90 | Design QA on iOS Safari, Android Chrome, desktop |
+| **6. Polish** | Playwright E2E ✅; OG images ✅; installable app ✅; motion, transitions, a11y audit, Lighthouse ≥ 90 | Design QA on iOS Safari, Android Chrome, desktop |
 | **7. Launch** | Deploy (incl. catalog-sync), Sentry, uptime, consent banner, TMDB commercial-license / JustWatch compliance review, production XFF trust | Public URL live |
 
 ---
