@@ -1,15 +1,20 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 
 import { LOCALE_CODES, LOCALES } from "@/i18n/locales";
 import { Link, usePathname } from "@/i18n/navigation";
 
-/** EN | עב segmented control. Keeps the current page; next-intl remembers the choice. */
+/**
+ * EN | עב segmented control. Keeps the current page, including a title's `?country=`;
+ * next-intl remembers the choice.
+ */
 export function LocaleSwitch() {
   const t = useTranslations("Header");
   const current = useLocale();
   const pathname = usePathname();
+  const query = Object.fromEntries(useSearchParams());
 
   return (
     <nav aria-label={t("switchLanguage")} className="glass flex rounded-full p-1">
@@ -18,7 +23,7 @@ export function LocaleSwitch() {
         return (
           <Link
             key={code}
-            href={pathname}
+            href={{ pathname, query }}
             locale={code}
             lang={code}
             hrefLang={code}
