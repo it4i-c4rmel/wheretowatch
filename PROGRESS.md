@@ -5,9 +5,10 @@ Read with `PLAN.md` (architecture). Update after every milestone: tick tasks, lo
 ## Current status
 
 - **Phase:** 0–6 are done; 7 (launch) is next, starting with a hosting comparison, which the owner put off on 2026-12-23. (Phase 4: Disney+ estimate kept as is, 2026-12-23.)
-- **Last updated:** 2026-12-23 (latest commit: "Present the project in the README")
-- **Waiting on the owner:** whether to put the code on GitHub (public or private; no remote yet) and when to start hosting. The Disney+ checklist is dropped (the owner can't do it).
+- **Last updated:** 2026-12-26 (latest commit: "Note that the project is on GitHub")
+- **Waiting on the owner:** when to start the hosting comparison. The Disney+ checklist is dropped (the owner can't do it).
 - **Blockers:** none. TMDB token is in `.env` (personal, non-commercial developer key; never print or commit it).
+- **GitHub:** public at https://github.com/it4i-c4rmel/wheretowatch (since 2026-12-26). CI passed there on the first run. Everything pushed is public, so ask the owner before pushing.
 - **New session?** Paste `docs/next-session-prompt.md` (keep it current when the workflow changes).
 - **Tests:** API 214 · web 109 · browser 192 (32 tests × en/he × desktop/phone in Chrome + iPhone size in WebKit), all green; lint, typecheck, format and build clean.
 
@@ -300,6 +301,7 @@ Owner's request (2026-12-16): be upfront about which services we know well, whic
 | 2026-12-23 | `next/image` uses our own loader that picks one of TMDB's sizes (replaces `unoptimized`) | Phones get smaller pictures, still straight from TMDB's CDN with no server work |
 | 2026-12-23 | Contrast is guarded for the worst case (white backdrop, bright poster): solid-looking glass, an earlier backdrop fade, bright poster colors toned down, slightly lighter grey text | Works for any title without analyzing each picture |
 | 2026-12-23 | Browser tests also run in WebKit, at iPhone size only | Most Safari visitors will be on iPhones; it's the closest check possible without one |
+| 2026-12-26 | The code is public on GitHub; commits use the owner's GitHub private address | Owner's choice, to show in job applications; the old address in this computer's Git settings wasn't theirs |
 
 ## Next steps
 
